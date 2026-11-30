@@ -27,8 +27,44 @@ matching its signed `.dsc`). Every zip's SHA-1 matches the `URL_HASH` in the
 corresponding `cmake/deps/*.cmake`, so they are byte-identical to the
 archives the build used to download.
 
-GSL, JsonBox, asio, civetweb, googletest, mariadb, openssl, physfs,
-squirrel3, tinyxml2, ttvfs, zlib.
+GSL, JsonBox, asio, googletest, mariadb, physfs, squirrel3, tinyxml2,
+ttvfs. (`openssl.zip` from that package, OpenSSL 1.0.1t, is still in the
+folder but is no longer used by the build, see below.)
+
+## Security updates (2026-11-30)
+
+Three of the original archives were long out of support and were replaced
+or retired. The replacements are unmodified upstream sources.
+
+| Library | Was | Now | Source |
+|---|---|---|---|
+| zlib | 1.2.8 (2013, comp_hack fork) | **1.4** (2026-11-04) | github.com/madler/zlib tag `v1.4` (99623ef7), `git archive` of the whole tree |
+| civetweb | 1.8 (2016, comp_hack fork) | **master snapshot, 1.17 in development** (2026-04-19) | github.com/civetweb/civetweb commit 3309a6cac05335aa4371a0c3750b42fbe05d3cb4, `git archive` without `src/third_party` |
+| OpenSSL | 1.0.1t (2016, comp_hack CMake port), built by default | **system OpenSSL, 3.0 or newer** (3.5 LTS recommended) | not bundled; `cmake/deps/openssl.cmake` |
+
+SHA-256:
+
+```
+56a6cb7a0c2d9c504e20b66e32deabe26da73f9a50356c40668ec3db78999dc4  zlib.zip
+f4c876cea2cae069d838f3ef3ffaba3eb224edcb7eb74232b34a9bbe6d70cf18  civetweb.zip
+```
+
+Notes:
+
+* **civetweb** uses a master snapshot because the latest release, 1.16
+  (2023), still has CVE-2025-55763 (heap overflow in the URI parser) and
+  CVE-2025-9648; both are fixed on master. The commit after the snapshot
+  does not compile. The build turns off everything the lobby does not use:
+  CGI, Lua, Duktape, websockets, HTTP/2 and civetweb's own static file
+  handler. The CVEs published in 2026 for civetweb are in the HTTP/2 code,
+  which is not compiled in.
+* **OpenSSL** is not bundled any more, so it cannot go stale in this
+  repository. On Linux use the distribution's package; on Windows install
+  the current LTS series (3.5.x, supported until April 2030). CMake refuses
+  anything older than 3.0 and warns on Windows below 3.5, because 3.0 to
+  3.4 are out of upstream support.
+* The prebuilt `binaries*` folders of the old COMP_hack releases contain the
+  old versions of these three libraries; the build stops if one is present.
 
 **Not bundled:** `mbedtls.zip`. It is only used with the non-default
 `-DUSE_MBED_TLS=ON` option, and no surviving copy was found.

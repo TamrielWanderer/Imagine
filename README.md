@@ -177,7 +177,7 @@ make
 * [Visual Studio 2026](https://visualstudio.microsoft.com/) with the "Desktop development with C++" workload
 * [CMake 4.2+](https://cmake.org) (needed for the Visual Studio 2026 generator; the copy bundled with Visual Studio 2026 works)
 * [Qt 5.12 - 5.15](https://www.qt.io), MSVC build matching your target (64-bit or 32-bit), including the Qt WebEngine module (used by the updater). Without a Qt account you can install it with [aqtinstall](https://github.com/miurahr/aqtinstall): `aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 -m qtwebengine`
-* [OpenSSL](https://www.openssl.org) for Windows (the build scripts use the system OpenSSL)
+* [OpenSSL](https://www.openssl.org) for Windows, series **3.5.x** (LTS). The build always uses the installed OpenSSL; the old bundled OpenSSL 1.0.1t is no longer used. Update it and rebuild when a new 3.5.x comes out, because it is linked into the server programs.
 
 #### Optional Dependencies ####
 

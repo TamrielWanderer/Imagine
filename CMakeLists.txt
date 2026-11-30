@@ -422,6 +422,13 @@ ADD_COMPILER_FLAGS(WIN32 -DWINVER=0x601 -D_WIN32_WINNT=0x0601)
 # Don't use full boost, just asio.
 ADD_DEFINITIONS(-DASIO_STANDALONE)
 
+# The game's protocol fixes the algorithms (Blowfish, Diffie-Hellman with
+# the game's parameters, MD5 hashes of files), and libcomp uses OpenSSL's
+# low-level functions for them. OpenSSL 3 marks those as deprecated; they
+# are still present and maintained in the whole 3.x series. Without this
+# the deprecation warnings stop builds that treat warnings as errors.
+ADD_DEFINITIONS(-DOPENSSL_SUPPRESS_DEPRECATED)
+
 # Include more Sqrat types from libcomp.
 ADD_DEFINITIONS(
     -DSQRAT_EXTRA_TYPES_INCLUDE=<SqratTypesInclude.h>
