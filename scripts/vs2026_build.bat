@@ -3,7 +3,7 @@ rem Configures and builds Imagine with Visual Studio 2026 (64-bit, Release).
 rem
 rem Settings (set them before running to override the defaults):
 rem   QT_DIR       Qt 5 MSVC folder        default C:/Qt/5.15.2/msvc2019_64
-rem   OPENSSL_DIR  OpenSSL for Windows     default C:/Program Files/OpenSSL-Win64
+rem   OPENSSL_DIR  OpenSSL 3.5.x for Windows default C:/Program Files/OpenSSL-Win64
 rem   BUILD_DIR    build folder            default <repo>\build64
 rem Use forward slashes in QT_DIR and OPENSSL_DIR.
 rem
@@ -38,6 +38,13 @@ echo CONFIGURE_EXIT=%CFG_EXIT% >> "%BUILD_DIR%\configure.log"
 if not "%CFG_EXIT%"=="0" (
   echo Configure failed, see %BUILD_DIR%\configure.log
   exit /b 1
+)
+
+rem Show which OpenSSL is linked in, and warn when its series is out of support.
+findstr /C:"Using system OpenSSL" "%BUILD_DIR%\configure.log"
+findstr /C:"OPENSSL_OUTDATED" "%BUILD_DIR%\configure.log" > nul && (
+  echo WARNING: this OpenSSL series no longer gets security fixes.
+  echo Install "Win64 OpenSSL" 3.5.x ^(full installer^) and run this script again.
 )
 
 echo === build %DATE% %TIME% > "%BUILD_DIR%\build.log"

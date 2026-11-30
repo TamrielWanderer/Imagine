@@ -1328,7 +1328,10 @@ String Crypto::DiffieHellman::GeneratePublic() {
       char *pHexResult = BN_bn2hex(pub_key);
 
       if (nullptr != pHexResult) {
-        publicKey = String(pHexResult);
+        // BN_bn2hex() leaves out leading zero bytes, which about one key
+        // in 150 has. The key is always sent with its full length.
+        publicKey =
+            String(pHexResult).RightJustified(DH_KEY_HEX_SIZE, '0');
         d->mPublic = publicKey;
 
         OPENSSL_free(pHexResult);
