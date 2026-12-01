@@ -15,9 +15,7 @@ The code is split into two main branches: *master* and *develop*.
 Any work on the next release of the project is done in *develop*.
 When a release is complete it is merged into *master*. The
 *master* branch will always point to the latest stable version of
-the code. In addition to these two branches there is a special
-*coverity_scan* branch based off *develop* that is used for
-static analysis. All other branches correspond to the code name
+the code. All other branches correspond to the code name
 for a major release (*pixie*, *lilim*, *kodama*, etc). When
 working on updates for a service pack or hotfix the change should
 go into the branch for that major release. It should then be
@@ -42,7 +40,7 @@ This project uses `CMake <https://www.cmake.org>`_ to generate the
 make files (on Linux) or project files (for Visual Studio) needed
 to build the server applications and utilities. Currently this is
 known working on Linux with make files or Ninja scripts as well as
-Visual Studio 2015. The software may be build-able with new
+Visual Studio 2026. The software may be build-able with other
 versions of Visual Studio, Eclipse, Xcode or other platforms and
 build systems; however, these have not been tested yet and may
 require slight modifications. It is known to build with the GCC,
@@ -92,55 +90,12 @@ Be sure to initialize and update this submodule.
 Automated Builds
 ^^^^^^^^^^^^^^^^
 
-The project is setup to create automated builds for Linux and Windows
-using `Travis CI <https://travis-ci.org>`_ and
-`AppVeyor <https://www.appveyor.com>`_ respectively. The scripts used
-to build the project in these environments can be found in the root
-directory of the project as *.travis.yml* and *.appveyor.yml*
-respectively. These builds are done in two to four stages: the
-external dependencies, objgen (optional), libobjects (optional) and
-the main project.
-
-First, there is an `external project repository <https://github.com/comphack/external>`_
-that is also built in the same way as the main project. This has a
-mirror copy of the *cmake/external.cmake* script. This will build
-and zip up the pre-compiled binaries. This is then added as a
-release for that `GitHub project <https://github.com/comphack/external/releases>`_.
-The Windows build may need to be added manually. The scripts are
-then updated by a developer to point to the new release. Then the
-automated builds will run using these pre-built binaries to speed
-up the build process.
-
-The `objgen utility and library <https://github.com/comphack/objgen>`_
-can now be built as a separate project to speed up the automated
-builds. This is built and added to the main build in a similar
-fashion to the external project. It needs the external project
-just like the main build.
-
-The `objects library <https://github.com/comphack/libobjects>`_
-can now be built as a separate project to speed up the automated
-builds. This contains a copy of the object schema in libcomp.
-Both projects should be updated when this schema changes. This is
-built and added to the main build in a similar fashion to the
-external project. It needs the external project just like the
-main build. It also needs the objgen utility and library build
-mentioned above.
-
-The automated builds may use Cotire for pre-compiled headers
-(PCH) and combine multiple small source files into a single file
-to speed up the build process. Usually the Linux GCC build on
-Travis CI is the most picky when it comes to warnings followed
-by Clang. The Visual Studio build emits warnings but does not
-error out when they are generated.
-
-The Windows build on AppVeyor will generate the zip and msi
-releases as artifacts that you may download and test with. These
-are used during the release process as the clean build of the
-project.
-
-Finally, if you merge code from *develop* into the
-*coverity_scan* branch it will run a static analysis of the code
-provided by `Coverity <https://scan.coverity.com/>`_.
+There are currently no automated builds. The old Travis CI,
+AppVeyor and GitHub Actions scripts relied on pre-built dependency
+archives that are no longer supported and were removed. Build and
+test locally (on Windows see *scripts/README.md*); later sections of
+this guide that mention AppVeyor describe the original release
+process and are kept for reference.
 
 Build Options
 ^^^^^^^^^^^^^

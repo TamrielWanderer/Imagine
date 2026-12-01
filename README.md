@@ -1,7 +1,6 @@
 # COMP\_hack #
 
 [![AGPL License](http://img.shields.io/badge/license-AGPL-brightgreen.svg)](https://opensource.org/licenses/AGPL-3.0)
-[![Coverity Scan Build Status](https://scan.coverity.com/projects/9671/badge.svg)](https://scan.coverity.com/projects/comphack-comp_hack)
 
 ## Shin Megami Tensei IMAGINE (真・女神転生IMAGINE) Open Source Conservation Effort ##
 
