@@ -79,3 +79,14 @@ Removed because nothing in the main build, the scripts or the docs used them:
 * `.idea/` (one developer's IDE settings).
 * Web root: the unreferenced jQuery 3.2.1 copies, and the parts of jsSHA and
   jQuery UI that no page loads (tests, minified duplicates, demo page).
+
+## Web root libraries (2026-11-30)
+
+`contrib/webroot/accountmanager` used jQuery 1.12.4, jQuery UI 1.12.1 and
+jsSHA 2.3.1 (all 2016). Replaced with the files published on npm:
+
+| Library | Now | Files kept |
+|---|---|---|
+| jQuery | 4.1.0 | `dist/jquery.min.js` |
+| jQuery UI | 1.14.2, trontastic theme | `dist/jquery-ui.min.js`, `dist/themes/trontastic/jquery-ui.min.css` and `images/` |
+| jsSHA | 3.3.3 | `dist/sha512.js` (also used by `portal/`) |
