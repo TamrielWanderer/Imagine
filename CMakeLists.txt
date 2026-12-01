@@ -558,7 +558,7 @@ IF(USE_PREBUILT_LIBCOMP)
 
     IF(WIN32)
         SET(WIN32_LIBS comp shlwapi advapi32 iphlpapi psapi shell32
-            userenv ws2_32 dbghelp)
+            userenv ws2_32 dbghelp crypt32 bcrypt)
     ENDIF(WIN32)
 
     ADD_EXECUTABLE(comp_objgen IMPORTED)
