@@ -18,9 +18,8 @@
 CMAKE_MINIMUM_REQUIRED(VERSION 3.5)
 
 IF("${CMAKE_SOURCE_DIR}" STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}")
-    SET(LIBCOMP_DIR ${CMAKE_SOURCE_DIR}/libcomp)
-    SET(LIBCOMP_STANDALONE True)
-    INCLUDE(standalone.cmake)
+    MESSAGE(FATAL_ERROR "libcomp is built as part of the main project. "
+        "Run CMake on the repository root instead.")
 ELSEIF(NOT UPDATER_ONLY)
     ADD_SUBDIRECTORY(libobjgen)
 

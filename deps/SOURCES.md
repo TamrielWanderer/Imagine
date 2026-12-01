@@ -9,8 +9,6 @@ downloaded at build time.
 | Path | Recovered from | Commit |
 |---|---|---|
 | `libcomp/` | github.com/milkymilkyway/libcomp | d045b94ebe88346988229010926f91c2e85db8d5 |
-| `libcomp/deps/sqrat/` | github.com/milkymilkyway/sqrat | f46b173cf7ff0d9317a12bfe05e2746795b17ab4 |
-| `libcomp/coveralls-cmake/` | github.com/JoakimSoderberg/coveralls-cmake | 9f96714bdf0279ceab0a5dcd524be17e71df63be |
 | `datastore/` | github.com/milkymilkyway/datastore | bb5f86eb700648abe6cfb4bdaa68ebb8fe6de525 |
 | `deps/sqrat/` | github.com/milkymilkyway/sqrat | 0ce32046da39942a1eb38d5ccbec2df5ca239834 |
 | `deps/cpp-optparse/` | github.com/weisslj/cpp-optparse | 2ec0b7aca9a692ff93017ed44ca9d13a8e7d4d00 |
@@ -28,8 +26,8 @@ corresponding `cmake/deps/*.cmake`, so they are byte-identical to the
 archives the build used to download.
 
 GSL, JsonBox, asio, googletest, mariadb, physfs, squirrel3, tinyxml2,
-ttvfs. (`openssl.zip` from that package, OpenSSL 1.0.1t, is still in the
-folder but is no longer used by the build, see below.)
+ttvfs. (`openssl.zip` from that package, OpenSSL 1.0.1t, was removed on
+2026-11-30, see below.)
 
 ## Security updates (2026-11-30)
 
@@ -68,3 +66,16 @@ Notes:
 
 **Not bundled:** `mbedtls.zip`. It is only used with the non-default
 `-DUSE_MBED_TLS=ON` option, and no surviving copy was found.
+
+## Cleanup (2026-11-30)
+
+Removed because nothing in the main build, the scripts or the docs used them:
+
+* `deps/openssl.zip` (OpenSSL 1.0.1t source).
+* The standalone libcomp build: `libcomp/standalone.cmake`, `libcomp/cmake/`,
+  `libcomp/ci/`, `libcomp/coveralls-cmake/` and `libcomp/deps/` (copies of
+  sqlite3 and sqrat; the build uses the ones in `deps/`). libcomp is only
+  built from the repository root now.
+* `.idea/` (one developer's IDE settings).
+* Web root: the unreferenced jQuery 3.2.1 copies, and the parts of jsSHA and
+  jQuery UI that no page loads (tests, minified duplicates, demo page).
