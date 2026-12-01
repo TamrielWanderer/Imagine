@@ -640,7 +640,10 @@ bool DatabaseSQLite3::VerifyAndSetupSchema(bool recreateTables) {
 
         if (columns.find(name) == columns.end()) {
           updating = true;
-        } else if (columns[name] != type) {
+        } else if (columns[name].ToLower() != type.ToLower()) {
+          // Compare without case: newer SQLite versions report standard
+          // type names in upper case ("INT", "BLOB") for columns that
+          // were declared in lower case.
           recreating = true;
         }
 
