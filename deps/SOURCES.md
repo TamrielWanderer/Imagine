@@ -90,3 +90,33 @@ jsSHA 2.3.1 (all 2016). Replaced with the files published on npm:
 | jQuery | 4.1.0 | `dist/jquery.min.js` |
 | jQuery UI | 1.14.2, trontastic theme | `dist/jquery-ui.min.js`, `dist/themes/trontastic/jquery-ui.min.css` and `images/` |
 | jsSHA | 3.3.3 | `dist/sha512.js` (also used by `portal/`) |
+
+## SQLite and MariaDB Connector/C (2026-12-01)
+
+| Library | Was | Now | Source |
+|---|---|---|---|
+| SQLite (`deps/sqlite3/`) | 3.31.1 (2020) | **3.54.1** (2026-10-16) | github.com/sqlite/sqlite tag `version-3.54.1`; amalgamation made with `configure && make sqlite3.c`. The SHA3-256 of `sqlite3.c` (`e2b869d3003b33c942b7dd7063604fbc53553e1b66609570df39b9b7b558ee81`) matches the one published on sqlite.org for this release |
+| MariaDB Connector/C (`deps/mariadb.zip`) | 3.0.6 (2019, comp_hack fork) | **3.4.11** (2026-09-22) | github.com/mariadb-corporation/mariadb-connector-c tag `v3.4.11` (be67a4fc), `git archive` of the whole tree |
+
+```
+2a66aea8349ec50a6e25b3728c67f636283f96cc67f76ca6b690194dc6cccf67  mariadb.zip
+```
+
+Notes on the connector:
+
+* Built as a static library with all password plugins compiled in
+  (native, ed25519, caching_sha2, sha256, parsec, dialog, clear), OpenSSL
+  for TLS on every platform, the project's zlib, no tests/tools/curl.
+* One patch (`cmake/patches/mariadb.cmake`): with MSVC the connector
+  always switched to the static C runtime; it now follows
+  `USE_STATIC_RUNTIME` like the old fork did.
+* On Windows it needs `crypt32` and `bcrypt`, added to libcomp's link list.
+* **Behaviour change handled in code:** 3.4 verifies the server certificate
+  by default and refuses servers without TLS, which would break every
+  existing local database setup. `DatabaseMariaDB` now sets this
+  explicitly from two new `MariaDBConfig` options: `RequireTLS` (default
+  false: unencrypted allowed, meant for a database on the same machine; a
+  warning is logged when the host is not local) and `TLSCACertificate`
+  (CA file used to verify the server). For loopback addresses the
+  connector itself only checks the certificate chain when a CA file is
+  given.

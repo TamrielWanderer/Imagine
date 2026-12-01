@@ -1160,6 +1160,39 @@ bool DatabaseMariaDB::ConnectToDatabase(MYSQL*& connection,
     hostIP = "localhost";
   }
 
+  // Connector/C 3.4 and newer verify the server certificate by default and
+  // then refuse servers without TLS. Make that an explicit choice: either
+  // TLS with verification is required, or the connection is allowed to be
+  // unencrypted (meant for a database on the same machine).
+  my_bool requireTLS = config->GetRequireTLS() ? 1 : 0;
+  mysql_options(connection, MYSQL_OPT_SSL_VERIFY_SERVER_CERT, &requireTLS);
+
+  if (requireTLS) {
+    mysql_options(connection, MYSQL_OPT_SSL_ENFORCE, &requireTLS);
+
+    auto caFile = config->GetTLSCACertificate();
+
+    if (!caFile.IsEmpty()) {
+      mysql_options(connection, MYSQL_OPT_SSL_CA, caFile.C());
+    }
+  } else if (hostIP != "localhost" && hostIP != "::1" &&
+             hostIP.Left(4) != "127.") {
+    static bool warned = false;
+
+    if (!warned) {
+      warned = true;
+
+      LogDatabaseWarning([&]() {
+        return String(
+                   "The connection to the database server at %1 is not "
+                   "required to be encrypted. Set RequireTLS in the "
+                   "MariaDBConfig section when the database is on another "
+                   "machine.\n")
+            .Arg(hostIP);
+      });
+    }
+  }
+
   auto handle = mysql_real_connect(
       connection, hostIP.C(), username.IsEmpty() ? NULL : username.C(),
       password.IsEmpty() ? NULL : password.C(),

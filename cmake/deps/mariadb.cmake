@@ -32,7 +32,9 @@ IF(MariaDBClient_FOUND)
     SET_TARGET_PROPERTIES(mariadbclient PROPERTIES
         INTERFACE_INCLUDE_DIRECTORIES "${MariaDBClient_INCLUDE_DIRS}")
 ELSEIF(USE_EXTERNAL_BINARIES)
-    MESSAGE("-- Using external binaries MariaDB Client")
+    MESSAGE(FATAL_ERROR "The prebuilt external binaries contain MariaDB "
+        "Connector/C 3.0.6 (2019) and are no longer supported. Build without "
+        "USE_EXTERNAL_BINARIES.")
 
     ADD_CUSTOM_TARGET(mariadb)
 
@@ -63,15 +65,10 @@ ELSE(MariaDBClient_FOUND)
         SET(MARIADB_URL
             URL "${CMAKE_SOURCE_DIR}/deps/mariadb.zip"
         )
-    ELSEIF(GIT_DEPENDENCIES)
-        SET(MARIADB_URL
-            GIT_REPOSITORY https://github.com/comphack/mariadb.git
-            GIT_TAG comp_hack
-        )
     ELSE()
         SET(MARIADB_URL
-            URL https://github.com/comphack/mariadb/archive/comp_hack-20190603.zip
-            URL_HASH SHA1=4e93b6dfe3872223becf0d3ebf27aadf9aa05e17
+            GIT_REPOSITORY https://github.com/mariadb-corporation/mariadb-connector-c.git
+            GIT_TAG v3.4.11
         )
     ENDIF()
 
@@ -89,11 +86,17 @@ ELSE(MariaDBClient_FOUND)
 
         DEPENDS openssl ${MARIADB_ZLIB_DEPENDS}
 
-        PREFIX ${CMAKE_CURRENT_BINARY_DIR}/mariadb
+        # The folder name carries the version so that an existing build tree
+        # rebuilds the connector after an update.
+        PREFIX ${CMAKE_CURRENT_BINARY_DIR}/mariadb-3.4.11
 
-        # Fix CMake 4 compatibility (see cmake/patches/mariadb.cmake).
+        # See cmake/patches/mariadb.cmake.
         PATCH_COMMAND ${CMAKE_COMMAND} -DSRC=<SOURCE_DIR> -P "${CMAKE_SOURCE_DIR}/cmake/patches/mariadb.cmake"
-        CMAKE_ARGS ${CMAKE_RELWITHDEBINFO_OPTIONS} -DCMAKE_INSTALL_PREFIX:PATH=<INSTALL_DIR> "-DCMAKE_CXX_FLAGS=-std=c++11 ${SPECIAL_COMPILER_FLAGS}" "-DOPENSSL_ROOT_DIR=${OPENSSL_ROOT_DIR}" -DUSE_STATIC_RUNTIME=${USE_STATIC_RUNTIME} -DCMAKE_DEBUG_POSTFIX=d -DWITH_OPENSSL=ON -DUSE_SYSTEM_OPENSSL=${USE_SYSTEM_OPENSSL} -DWITH_EXTERNAL_ZLIB=ON "-DZLIB_LIBRARY=${ZLIB_LIBRARY}" "-DZLIB_INCLUDE_DIR=${ZLIB_INCLUDES}"
+
+        # Static client library with every authentication plugin compiled in
+        # (no plugin DLLs to ship), OpenSSL for TLS on every platform, the
+        # project's zlib, and none of the extras (tests, tools, curl).
+        CMAKE_ARGS ${CMAKE_RELWITHDEBINFO_OPTIONS} -DCMAKE_INSTALL_PREFIX:PATH=<INSTALL_DIR> "-DCMAKE_C_FLAGS=${SPECIAL_COMPILER_FLAGS}" "-DOPENSSL_ROOT_DIR=${OPENSSL_ROOT_DIR}" -DUSE_STATIC_RUNTIME=${USE_STATIC_RUNTIME} -DCMAKE_DEBUG_POSTFIX=d -DINSTALL_LAYOUT=DEFAULT -DWITH_SSL=OPENSSL -DWITH_EXTERNAL_ZLIB=ON "-DZLIB_LIBRARY=${ZLIB_LIBRARY}" "-DZLIB_INCLUDE_DIR=${ZLIB_INCLUDES}" -DWITH_UNIT_TESTS=OFF -DWITH_TOOLS=OFF -DWITH_CURL=OFF -DWITH_DOCS=OFF -DWITH_MSI=OFF -DWITH_BOOST_CONTEXT=OFF -DCLIENT_PLUGIN_DIALOG=STATIC -DCLIENT_PLUGIN_MYSQL_CLEAR_PASSWORD=STATIC -DCLIENT_PLUGIN_CACHING_SHA2_PASSWORD=STATIC -DCLIENT_PLUGIN_SHA256_PASSWORD=STATIC -DCLIENT_PLUGIN_CLIENT_ED25519=STATIC -DCLIENT_PLUGIN_PARSEC=STATIC -DCLIENT_PLUGIN_AUTH_GSSAPI_CLIENT=OFF
 
         # Dump output to a log instead of the screen.
         LOG_DOWNLOAD ON

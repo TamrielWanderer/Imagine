@@ -362,7 +362,7 @@ ENDIF(NOT BUILD_EXOTIC)
 
 IF(WIN32)
     TARGET_LINK_LIBRARIES(comp shlwapi advapi32 iphlpapi psapi shell32
-        userenv ws2_32 dbghelp)
+        userenv ws2_32 dbghelp crypt32 bcrypt)
 ENDIF(WIN32)
 
 IF(USE_COTIRE)
