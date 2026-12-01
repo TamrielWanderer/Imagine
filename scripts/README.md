@@ -95,6 +95,32 @@ The server reads the client's `BinaryData` and `Map` folders directly.
 4. Accounts: run `create_test_account.bat` on the server PC, or call
    `http://<server address>:10999/api/account/register` from the other PC.
 
+### HTTPS for the web pages (passwords)
+
+The lobby's web server (port 10999: `/portal/`, `/accountmanager/`, the API
+and the in-game web login) uses plain HTTP by default. Registering or
+changing a password then sends the password unencrypted. On one PC or a
+trusted home LAN that is acceptable; **for a server reachable from the
+Internet, turn HTTPS on**:
+
+- `start_server.bat -Https on` creates a self-signed certificate in
+  `local-server\https` (for `localhost`, `127.0.0.1` and the LAN address)
+  and serves the web port over HTTPS only. Browsers show a warning the
+  first time; pages are then at `https://<server address>:10999/portal/`.
+- `start_server.bat -Https C:\path\server.pem` uses your own certificate,
+  for example one from Let's Encrypt for your domain. The file must hold
+  the private key followed by the certificate chain (PEM).
+- `-Https off` goes back to HTTP. The choice is remembered in
+  `local-server\https.txt`.
+
+Without the scripts, set `<member name="WebCertificate">path/to/server.pem</member>`
+in `lobby.xml`. The lobby prints a warning at startup while HTTPS is off,
+and the web pages show one when opened over HTTP from a public address.
+The game connection itself (ports 10666/14666) has its own encryption and
+is not affected. Clients without the `noWebAuth` patch open the web login
+page; with a self-signed certificate that page may be refused, so use a
+real certificate for those.
+
 ## Notes
 
 - The lobby waits at an interactive `Username:` prompt if its database has

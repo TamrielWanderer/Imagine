@@ -124,6 +124,14 @@ int main(int argc, const char *argv[])
                      ->GetWebCertificate()
                      .IsEmpty();
 
+  if (!useSSL) {
+    LogGeneralWarningMsg(
+        "The web server (account registration, web login and API) uses "
+        "plain HTTP: passwords sent to it are not encrypted. This is fine "
+        "on one PC or a trusted LAN. For a server reachable from the "
+        "internet set WebCertificate in the lobby config to enable HTTPS.\n");
+  }
+
   /// @todo Consider moving the web server.
   std::vector<std::string> options;
   options.push_back("listening_ports");
