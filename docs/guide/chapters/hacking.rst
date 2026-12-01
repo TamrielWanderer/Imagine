@@ -69,12 +69,10 @@ build the external projects and then import the libraries into the
 build environment. The imported libraries should include the
 interface include directories needed to use in a project that links
 to them. For details on how these are built and where to add a new
-dependency, see *cmake/external.cmake* as well as
-*cmake/binaries.cmake*. When building the Debian package the source
-code needs to be included for the build to succeed (especially if
-building for a PPA). When adding a dependency be sure to update the
-*contrib/sources.sh* script to download the new dependency for these
-packages.
+dependency, see *cmake/external.cmake* and *cmake/deps/*. The
+source archives are kept in *deps/* and listed with their origin
+in *deps/SOURCES.md*; update that file when adding or updating a
+dependency.
 
 Dependencies are built static with the same build configuration as
 the main project. For MSVC you may use the static runtime as well
@@ -545,9 +543,6 @@ Update Version Information
 Go into the top of the main *CMakeLists.txt* and change the version
 to match the release about to be created.
 
-Confirm that the *contrib/sources.sh* zip files match those listed
-in *cmake/external.cmake* or the Debian build may fail.
-
 Create a new entry in the Debian package (debchange -i). Make sure
 to include the change log items. The format of this file is very
 picky. It would be good to do a local test build before pushing
@@ -607,7 +602,6 @@ some things):
     cd comp_hack/
     git submodule update --init --recursive
     rm -rf .git
-    contrib/sources.sh
     debuild -S -sa
     cd ..
     dput ppa:compomega/comphack *.changes
