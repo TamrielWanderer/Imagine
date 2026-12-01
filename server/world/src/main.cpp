@@ -45,6 +45,17 @@ int main(int argc, const char *argv[])
 {
   libcomp::Exception::RegisterSignalHandler();
 
+  // The log is written by its own thread. Stop it (which writes out every
+  // queued message) before leaving early, otherwise the message that says
+  // why the server could not start is lost.
+  auto fail = []() {
+#ifndef EXOTIC_PLATFORM
+    delete libhack::Log::GetSingletonPtr();
+#endif  // !EXOTIC_PLATFORM
+
+    return EXIT_FAILURE;
+  };
+
   libhack::Log::GetSingletonPtr()->AddStandardOutputHook();
 
   libhack::Config::LogVersion("COMP_hack World Server");
@@ -57,7 +68,7 @@ int main(int argc, const char *argv[])
 
   // Parse the command line arguments.
   if (!parser->Parse(argc, argv)) {
-    return EXIT_FAILURE;
+    return fail();
   }
 
   auto arguments = parser->GetStandardArguments();
@@ -86,7 +97,7 @@ int main(int argc, const char *argv[])
     LogGeneralCriticalMsg(
         "One or more persistent object definition failed to load.\n");
 
-    return EXIT_FAILURE;
+    return fail();
   }
 
   auto server = std::make_shared<world::WorldServer>(argv[0], config, parser);
@@ -94,7 +105,7 @@ int main(int argc, const char *argv[])
   if (!server->Initialize()) {
     LogGeneralCriticalMsg("The server could not be initialized.\n");
 
-    return EXIT_FAILURE;
+    return fail();
   }
 
   // Set this for the signal handler.
