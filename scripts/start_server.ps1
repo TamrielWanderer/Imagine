@@ -18,12 +18,19 @@
 # in <server dir>/partner_assist.txt. Default on.
 # Stagger rework (experimental): -StaggerRework on|off, remembered in
 # <server dir>/stagger_rework.txt. Default on.
+# HTTPS for the lobby web server (registration, web login, API), so passwords
+# are not sent as plain text: -Https on makes a self-signed certificate in
+# <server dir>/https (needs openssl.exe), -Https <file.pem> uses your own
+# certificate (private key + certificate chain in one PEM file), -Https off
+# goes back to plain HTTP. Remembered in <server dir>/https.txt. Default off;
+# turn it on for any server that is reachable from the internet.
 param(
     [string]$ClientDir = '',
     [string]$ClientVersion = '2.032',  # ReIMAGINE client; the original client is 1.666
     [string]$LanIP = '',
     [string]$PartnerAssist = '',
-    [string]$StaggerRework = ''
+    [string]$StaggerRework = '',
+    [string]$Https = ''
 )
 $ErrorActionPreference = 'Continue'
 . "$PSScriptRoot\common.ps1"
@@ -70,6 +77,38 @@ $staggerFile = Join-Path $srv 'stagger_rework.txt'
 if (-not $StaggerRework -and (Test-Path $staggerFile)) { $StaggerRework = (Get-Content $staggerFile -First 1).Trim() }
 if ($StaggerRework -ne 'off') { $StaggerRework = 'on' }
 Set-Content -Path $staggerFile -Value $StaggerRework -Encoding utf8
+# HTTPS for the lobby web server.
+$httpsFile = Join-Path $srv 'https.txt'
+if (-not $Https -and (Test-Path $httpsFile)) { $Https = (Get-Content $httpsFile -First 1).Trim() }
+if (-not $Https) { $Https = 'off' }
+$webCert = ''
+if ($Https -eq 'on') {
+    $webCert = Join-Path $srv 'https\server.pem'
+    $names = @('DNS:localhost', 'IP:127.0.0.1'); if ($LanIP) { $names += "IP:$LanIP" }
+    $san = $names -join ','
+    $sanFile = Join-Path $srv 'https\names.txt'
+    # Make a new certificate when there is none or the addresses changed.
+    if (-not (Test-Path $webCert) -or -not (Test-Path $sanFile) -or ((Get-Content $sanFile -First 1).Trim() -ne $san)) {
+        $osslDir = if ($env:OPENSSL_DIR) { $env:OPENSSL_DIR } else { 'C:\Program Files\OpenSSL-Win64' }
+        $ossl = Join-Path $osslDir 'bin\openssl.exe'
+        if (-not (Test-Path $ossl)) { $ossl = (Get-Command openssl.exe -ErrorAction SilentlyContinue).Source }
+        if (-not $ossl) { Say '-Https on needs openssl.exe (Win64 OpenSSL, or set OPENSSL_DIR).'; exit 1 }
+        New-Item -ItemType Directory -Force -Path "$srv\https" | Out-Null
+        & $ossl req -x509 -newkey rsa:2048 -nodes -days 825 -subj '/CN=Imagine local server' `
+            -addext "subjectAltName=$san" -keyout "$srv\https\key.pem" -out "$srv\https\cert.pem" 2>$null
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path "$srv\https\cert.pem")) { Say 'openssl could not create the certificate.'; exit 1 }
+        # The lobby wants the private key and the certificate in one file.
+        Set-Content -Path $webCert -Encoding ascii -Value ((Get-Content -Raw "$srv\https\key.pem") + (Get-Content -Raw "$srv\https\cert.pem"))
+        Remove-Item -Force "$srv\https\key.pem"
+        Set-Content -Path $sanFile -Value $san -Encoding ascii
+        Say "Created a self-signed HTTPS certificate for $san"
+    }
+} elseif ($Https -ne 'off') {
+    if (-not (Test-Path $Https)) { Say "HTTPS certificate not found: $Https"; exit 1 }
+    $Https = (Resolve-Path $Https).Path
+    $webCert = $Https
+}
+Set-Content -Path $httpsFile -Value $Https -Encoding utf8
 if (-not (Test-Path (Join-Path $bin 'comp_lobby.exe'))) {
     Say "No Release build found in $build. Build first (vs2026_build.bat) or set IMAGINE_BUILD_DIR."
     exit 1
@@ -105,6 +144,9 @@ foreach ($f in 'lobby.xml', 'world.xml', 'channel.xml', 'newcharacter.xml') {
     }
     if ($f -eq 'lobby.xml') {
         $text = $text -replace '(<member name="DatabaseType">SQLITE3</member>)', "`$1`r`n        <member name=`"ClientVersion`">$ClientVersion</member>"
+        if ($webCert) {
+            $text = $text -replace '(<member name="DatabaseType">SQLITE3</member>)', "`$1`r`n        <member name=`"WebCertificate`">$(To-ForwardSlashes $webCert)</member>"
+        }
     }
     Set-Content -Path "$srv\config\$f" -Value $text -Encoding utf8
 }
@@ -133,6 +175,13 @@ if ($LanIP) {
     Say 'LAN:   off (this PC only; use -LanIP auto for LAN play)'
 }
 Say "stagger rework: $StaggerRework (-StaggerRework on|off)"
+$webHost = if ($LanIP) { $LanIP } else { '127.0.0.1' }
+if ($webCert) {
+    Say "web:   https://${webHost}:10999/portal/ (HTTPS, certificate $webCert)"
+    if ($Https -eq 'on') { Say '       self-signed: browsers show a warning once; fine for LAN, use a real certificate for a public server' }
+} else {
+    Say "web:   http://${webHost}:10999/portal/ (plain HTTP: passwords are not encrypted; fine on this PC or a trusted LAN, use -Https for anything public)"
+}
 
 $servers = @(
     @{ name = 'lobby';   exe = 'comp_lobby.exe';   timeout = 120 },

@@ -1,5 +1,5 @@
 # Creates a new account on the running local lobby through its web API
-# (POST http://127.0.0.1:10999/api/account/register).
+# (POST /api/account/register on 127.0.0.1:10999, HTTP or HTTPS).
 #
 #   create_test_account.ps1 [-Username name]
 #
@@ -16,9 +16,22 @@ $Username = $Username.ToLower()   # lobby rule: ^[a-z][a-z0-9]{3,31}$
 $password = -join (1..12 | ForEach-Object { $chars[(Get-Random -Maximum $chars.Length)] })
 $body = @{ username = $Username; email = "$Username@localhost.test"; password = $password } | ConvertTo-Json
 
+# The server uses HTTPS when start_server.ps1 was run with -Https.
+$httpsFile = Join-Path $ServerDir 'https.txt'
+$https = if (Test-Path $httpsFile) { (Get-Content $httpsFile -First 1).Trim() } else { 'off' }
 try {
-    $r = Invoke-RestMethod -Uri 'http://127.0.0.1:10999/api/account/register' -Method Post `
-        -Body $body -ContentType 'application/json' -TimeoutSec 20
+    if ($https -eq 'off' -or -not $https) {
+        $r = Invoke-RestMethod -Uri 'http://127.0.0.1:10999/api/account/register' -Method Post `
+            -Body $body -ContentType 'application/json' -TimeoutSec 20
+    } else {
+        # curl.exe (part of Windows) so the self-signed certificate can be
+        # checked against the server's own file. The body goes through stdin.
+        $curlArgs = @('-sS', '--max-time', '20', '-H', 'Content-Type: application/json', '--data-binary', '@-')
+        if ($https -eq 'on') { $curlArgs += @('--cacert', (Join-Path $ServerDir 'https\server.pem')) }
+        $out = $body | & curl.exe @curlArgs 'https://127.0.0.1:10999/api/account/register'
+        if ($LASTEXITCODE -ne 0) { throw "curl exit code $LASTEXITCODE" }
+        $r = ($out -join "`n") | ConvertFrom-Json
+    }
     $result = $r.error
 } catch {
     $result = "request failed: $($_.Exception.Message) (is the server running?)"
