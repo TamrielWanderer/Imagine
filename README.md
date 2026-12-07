@@ -6,19 +6,17 @@
 
 The aim of the project is to revive an MMO that has been shutdown (SMT: IMAGINE). It's a complete re-implementation of the server from scratch and fully open source.
 
-## Experimental branch ##
+## Additions in this repository ##
 
-This is the `experimental` branch. It holds changes that differ from the original release of the game. Use `main` if you want the original behavior.
+This is the `main` branch. Besides the server it holds the additions below: client patches, tools, the English translation and the scripts to host a server on Windows. Changes to combat, the partner demon AI and other gameplay experiments are kept on the `experimental` branch.
 
 ### Overview ###
 
-| Area | What changed | Where |
+| Area | What | Where |
 | --- | --- | --- |
-| Partner demon | Faster, smarter client AI (skill order, learned resistances, aggressive mode) | [Client partner demon AI](#list-of-changes) |
 | Hotbars | Up to 6 extra shortcut bars, a key for every slot, macros | [Extra shortcut bars](#list-of-changes) |
 | Settings | Window editor for keys, bars and macros, shipped to players as _KeyConfigTool.exe_ | [Editor for keys, bars and macros](#list-of-changes) |
 | Display | Fullscreen is always borderless fullscreen at the desktop resolution | [Borderless fullscreen](#list-of-changes) |
-| Combat | Stagger rework: affinity-based stagger, recovery window, Smirk | [Stagger rework](#list-of-changes) |
 | Inventory | `@sort`, `@deposit`, bigger item stacks | [Inventory QoL](#list-of-changes) |
 | Language | The client is translated to English: menus, items, skills, compendium, story and NPC dialogue | [English translation](#english-translation-of-the-client) |
 | Accounts | Player portal web page: create an account, see characters, stats, alignment and demons | [Player portal](#player-portal-accounts-and-characters) |
@@ -29,31 +27,9 @@ This is the `experimental` branch. It holds changes that differ from the origina
 
 ### List of changes ###
 
-**Client partner demon AI** (`contrib/client-patches/partner_ai_patch.py`)
-
-The partner demon AI runs in the game client, so these changes are a patch to `ImagineClient.exe`. The patcher changes:
-
-- **Shorter pauses.** The demon waits less time between actions (1.5 s → 0.5 s between actions, and shorter waits after skills and movement).
-- **Better skill choice.** Healing and recovery come first when an ally is hurt. Then attack skills, and buffs and debuffs last.
-- **Guard and counter only when attacked.** The demon no longer uses guard or counter skills when nothing is attacking it.
-- **Learning enemy resistances.** When a skill is drained, nulled or reflected by an enemy type, the demon remembers it and stops using that element on that enemy type. The memory resets when the client closes.
-- **Aggressive mode.** The old "Defense" option in the demon's behavior settings now switches modes. Enabled means normal mode. Disabled means aggressive mode: the demon attacks any hostile enemy in medium range, even when no one is fighting.
-- **Area skills only in range.** Skills that hit an area around the demon (for example Absolute Zero) are only chosen when the target is inside the area. Otherwise the demon picks another suitable skill.
-
-The game checks the client's code, so the patcher also updates the matching hash in `comp_client.dll`. It keeps `.orig` backups of both files.
-
-```
-python partner_ai_patch.py "<client folder>"            # apply the patch
-python partner_ai_patch.py "<client folder>" --check    # show what is applied
-python partner_ai_patch.py "<client folder>" --revert   # restore the original files
-python partner_ai_patch.py "<client folder>" --debug    # also write a debug log
-```
-
-The patch checks the original bytes before it writes anything, and it can upgrade a client patched with an older version. The reverse engineering notes are in `docs/client-partner-ai-notes.md`. The scripts `build_learning_cave.py`, `build_aggressive_cave.py` and `build_skill_filter.py` rebuild the added code.
-
 **Extra shortcut bars, keys and macros** (`contrib/client-patches/shortcut_bars_patch.py`)
 
-A second client patch (it works with or without the partner AI patch):
+A patch to `ImagineClient.exe` (it works with or without the other client patches):
 
 - **Up to 6 more shortcut bars on screen.** Each bar shows its own page and keeps its own arrows, so pages 1, 2 and 3 can all be visible at once. Clicking, dragging skills or items onto them and rearranging slots work like on the main bar.
 - **A key for every slot.** The new key actions `ShortCutBar1_00` to `ShortCutBar6_15` (bar 1-6, slot 00-15) go in `KeyConfigOption.txt`, for example `-ShortCutBar1_00 SHIFT+1`. Modifiers work like the game's own keys.
@@ -69,7 +45,7 @@ scripts\shortcut_bars_patch.bat "<client folder>" --check    # show what is appl
 scripts\shortcut_bars_patch.bat "<client folder>" --revert   # remove it
 ```
 
-(Or `py -3 contrib\client-patches\shortcut_bars_patch.py "<client folder>\ImagineClient.exe"`.) Running it again on a client patched with an older build upgrades it. Like the partner AI patch it updates the hash in `comp_client.dll`; publish both with `scripts\publish_update.bat -Add ImagineClient.exe` (the dll is added automatically). The key of `ShortCutBarN_SS` is the same slot position as the main bar's `ShortCutPlayerSS` key.
+(Or `py -3 contrib\client-patches\shortcut_bars_patch.py "<client folder>\ImagineClient.exe"`.) Running it again on a client patched with an older build upgrades it. The game checks the client's code, so the patcher also updates the matching hash in `comp_client.dll` and keeps `.orig` backups of both files; publish both with `scripts\publish_update.bat -Add ImagineClient.exe` (the dll is added automatically). The key of `ShortCutBarN_SS` is the same slot position as the main bar's `ShortCutPlayerSS` key.
 
 **Editor for keys, bars and macros.** The game has no menu for these, so `scripts\key_config_tool.bat` opens a small window (Python 3 with tkinter, part of the python.org installer) with three tabs:
 
@@ -93,39 +69,6 @@ scripts\borderless_fullscreen_patch.bat "<client folder>" --revert   # remove it
 
 It works together with the other client patches (any order) and updates the hash in `comp_client.dll`; publish both with `scripts\publish_update.bat -Add ImagineClient.exe`.
 
-**Stagger rework** (channel server, `StaggerRework` in `channelconfig.xml`)
-
-In the original game, hits stop the target (knockback and hit stun) and nothing limits how long a target can be kept stunned. Enemy groups and players could chain hits so the target never acted. The rework keeps hits feeling strong but makes stagger something you earn, in the spirit of the Press Turn system:
-
-- **Affinity decides the stagger.** A hit on a weakness, a critical or a limit break drains the knockback gauge 3× faster. A normal hit drains it as before. A resisted hit does not drain it and does not cause hit stun.
-- **Blocked attacks stagger the attacker.** If an attack is nulled, absorbed (drained) or reflected, the attacker is stunned for 1 s, the "lost turn" of Press Turn.
-- **Recovery after a knockback.** After getting up from a knockback, the target cannot be knocked back, hit stunned or have a charge interrupted for 2.5 s.
-- **Diminishing hit stun.** Within 5 s, the second hit stun on a target lasts half as long and later ones do not apply. Knockbacks count toward this.
-- **Smirk.** A successful dodge or counter grants Smirk for 8 s. While it lasts the entity cannot be staggered, and its next damaging skill deals 150% damage, which uses up Smirk. A chat message tells the player when they or their demon smirk.
-- **Guard is unchanged.** It still reduces damage and prevents stagger.
-
-The rules apply the same way to players, demons and enemies. Settings (all in `channelconfig.xml`):
-
-| Setting | Default | Meaning |
-| --- | --- | --- |
-| `StaggerRework` | `false` | Turns the rework on |
-| `StaggerWeakPercent` | `300` | Gauge drain on a weakness, critical or limit break, in % |
-| `StaggerNormalPercent` | `100` | Gauge drain on a normal hit, in % |
-| `StaggerResistPercent` | `0` | Gauge drain on a resisted hit, in % |
-| `StaggerResistHitStun` | `false` | Whether resisted hits still cause hit stun |
-| `StaggerBlockedTime` | `1000` | Attacker stun when its attack is nulled, absorbed or reflected, in ms (0 = off) |
-| `StaggerDownImmunity` | `2500` | Recovery window after a knockback, in ms |
-| `StaggerStunWindow` | `5000` | Window for diminishing hit stun, in ms |
-| `StaggerStunDecay` | `50` | Hit stun length for each repeat in the window, in % of the previous one |
-| `StaggerStunMax` | `2` | Hit stuns allowed in the window (0 = no limit) |
-| `SmirkOnDodge` / `SmirkOnCounter` | `true` | What grants Smirk |
-| `SmirkOnGetUp` | `false` | Also grant Smirk when getting up from a knockback |
-| `SmirkDuration` | `8000` | How long Smirk lasts, in ms |
-| `SmirkDamagePercent` | `150` | Damage of the attack that uses Smirk, in % |
-| `SmirkMessage` | `true` | Chat message when Smirk starts |
-
-`scripts/start_server.ps1 -StaggerRework on|off` switches it (on by default in this branch, remembered in `stagger_rework.txt`).
-
 **Inventory QoL** (channel server and `contrib/qol/stack_sizes.py`)
 
 The client has no buttons for these, so they are chat commands any player can use (not only GMs):
@@ -141,10 +84,6 @@ The client has no buttons for these, so they are chat commands any player can us
 Equipped items, Macca and Magnetite never move, and items that can't be stored stay in the inventory. Settings in `channelconfig.xml`: `QoLCommands` (default `true`) turns the commands on, and `QuickDepositAnywhere` (default `true`) lets `@deposit` work anywhere. Set it to `false` to require the depository window to be open.
 
 **Bigger item stacks.** `scripts/stack_sizes.bat` raises the stack limit of stackable items in `BinaryData/Shield/ItemData.sbin`, which the server and the client both read. By default every limit from 10 up is multiplied by 10, capped at 9999 (10 → 100, 100 → 1000, 1000 → 9999). Limits under 10 (items you're only meant to hold a few of) and limits already above 9999 don't change. The numbers can be changed (`-Multiplier`, `-Min`, `-Max`), `-Check` shows the changes without writing, and `-Restore` puts the original file back. Running it again always starts from the original, so limits are never multiplied twice. Restart the server afterwards and publish the file with `publish_update.bat -Add BinaryData\Shield\ItemData.sbin` so every player's client has the same limits.
-
-**Server partner assist (off by default)**
-
-An earlier server-side try at the same goal. The channel server can make the partner demon use skills on its own. It is turned off by default and is not needed with the client patch. Options in `channelconfig.xml`: `PartnerCombatAssist`, `PartnerAssistInterval`, `PartnerAssistHealPercent`, `PartnerAssistBuffInterval`, `PartnerAssistChase` and `PartnerAssistOwnSkills`. `scripts/start_server.ps1 -PartnerAssist on|off` switches it.
 
 ### Building on Linux ###
 

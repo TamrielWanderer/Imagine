@@ -14,9 +14,9 @@ with two bars and an explanation the first time the game starts). Moving a
 bar or changing its page is saved there automatically.
 
 Only for the ReIMAGINE ImagineClient.exe of 2020-12-17 (23,429,120 bytes),
-with or without partner_ai_patch.py. The original bytes are checked before
-anything is written. Like the partner AI patch, it updates the client hash
-stored in comp_client.dll. Originals are kept as ImagineClient.exe.orig and
+with or without the other client patches. The original bytes are checked
+before anything is written. It also updates the client hash stored in
+comp_client.dll. Originals are kept as ImagineClient.exe.orig and
 comp_client.dll.orig (the first time a patch is applied).
 
 See docs/client-shortcut-bars-notes.md for how it works.
@@ -28,8 +28,8 @@ import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from partner_ai_patch import (EXPECTED_SIZE, file_offset, text_sha1,  # noqa: E402
-                              update_dll_hash)
+from client_patch_common import (EXPECTED_SIZE, file_offset,  # noqa: E402
+                                 text_sha1, update_dll_hash)
 from shortcut_bars_code import CODE, CODE_VA, SYMBOLS  # noqa: E402
 
 

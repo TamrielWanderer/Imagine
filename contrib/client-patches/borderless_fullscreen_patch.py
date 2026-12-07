@@ -36,8 +36,8 @@ import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from partner_ai_patch import (EXPECTED_SIZE, file_offset, text_sha1,  # noqa: E402
-                              update_dll_hash)
+from client_patch_common import (EXPECTED_SIZE, file_offset,  # noqa: E402
+                                 text_sha1, update_dll_hash)
 
 GET_SYSTEM_METRICS = 0x87eafa0   # IAT entry
 HOOK_VA = 0x123973d              # mov eax, [esi+0x158]
