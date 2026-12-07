@@ -6,5 +6,13 @@
         <member type="string" name="DatabaseName" default="comp_hack"/>
         <member type="string" name="Username"/>
         <member type="string" name="Password"/>
+        <!-- Require an encrypted (TLS) connection with a verified server
+             certificate. Off by default because a database server on the
+             same machine usually has no TLS set up. Turn it on when the
+             database is on another machine. -->
+        <member type="bool" name="RequireTLS" default="false"/>
+        <!-- Optional CA certificate file (PEM) used to verify the server
+             when RequireTLS is on, for example for a self-signed one. -->
+        <member type="string" name="TLSCACertificate"/>
     </object>
 </objgen>

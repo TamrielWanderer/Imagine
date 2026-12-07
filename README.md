@@ -1,11 +1,89 @@
 # COMP\_hack #
 
 [![AGPL License](http://img.shields.io/badge/license-AGPL-brightgreen.svg)](https://opensource.org/licenses/AGPL-3.0)
-[![Coverity Scan Build Status](https://scan.coverity.com/projects/9671/badge.svg)](https://scan.coverity.com/projects/comphack-comp_hack)
 
 ## Shin Megami Tensei IMAGINE (真・女神転生IMAGINE) Open Source Conservation Effort ##
 
 The aim of the project is to revive an MMO that has been shutdown (SMT: IMAGINE). It's a complete re-implementation of the server from scratch and fully open source.
+
+## Additions in this repository ##
+
+This is the `main` branch. Besides the server it holds the additions below: client patches, tools, the English translation and the scripts to host a server on Windows. Changes to combat, the partner demon AI and other gameplay experiments are kept on the `experimental` branch.
+
+### Overview ###
+
+| Area | What | Where |
+| --- | --- | --- |
+| Hotbars | Up to 6 extra shortcut bars, a key for every slot, macros | [Extra shortcut bars](#list-of-changes) |
+| Settings | Window editor for keys, bars and macros, shipped to players as _KeyConfigTool.exe_ | [Editor for keys, bars and macros](#list-of-changes) |
+| Display | Fullscreen is always borderless fullscreen at the desktop resolution | [Borderless fullscreen](#list-of-changes) |
+| Inventory | `@sort`, `@deposit`, bigger item stacks | [Inventory QoL](#list-of-changes) |
+| Language | The client is translated to English: menus, items, skills, compendium, story and NPC dialogue | [English translation](#english-translation-of-the-client) |
+| Accounts | Player portal web page: create an account, see characters, stats, alignment and demons | [Player portal](#player-portal-accounts-and-characters) |
+| Hosting | Windows build and server scripts, LAN/Internet play, client updates through the launcher | [Running a local server](#running-a-local-server-on-windows) |
+| Admin | GM command reference | [docs/GM_commands.txt](docs/GM_commands.txt) |
+
+**Publishing to players.** Everything a player needs on their PC goes through the launcher ([Client updates](#client-updates-through-the-launcher)): the patched _ImagineClient.exe_ and _comp_client.dll_ (client patches), _KeyConfigTool.exe_, the translated _BinaryData_ files and _BinaryData/Shield/ItemData.sbin_ (stack sizes). Personal settings (_KeyConfigOption.txt_, _ShortcutBars.txt_, _Macros.txt_, _InsideOption.txt_) are never published.
+
+### List of changes ###
+
+**Extra shortcut bars, keys and macros** (`contrib/client-patches/shortcut_bars_patch.py`)
+
+A patch to `ImagineClient.exe` (it works with or without the other client patches):
+
+- **Up to 6 more shortcut bars on screen.** Each bar shows its own page and keeps its own arrows, so pages 1, 2 and 3 can all be visible at once. Clicking, dragging skills or items onto them and rearranging slots work like on the main bar.
+- **A key for every slot.** The new key actions `ShortCutBar1_00` to `ShortCutBar6_15` (bar 1-6, slot 00-15) go in `KeyConfigOption.txt`, for example `-ShortCutBar1_00 SHIFT+1`. Modifiers work like the game's own keys.
+- **Macros.** `ShortCutMacro01` to `ShortCutMacro10` run up to 8 slots from a list in `Macros.txt`: either one step per key press (like a cast sequence, starting over after a few seconds) or all at once.
+
+The bars are set in `ShortcutBars.txt` in the client folder: one line per bar, `page layout x y` (page 1-10, layout 0-3 like `ShortcutWindowType`, position or `-1 -1` for above the main bar). The game writes the file with two bars (pages 2 and 3) and an explanation the first time it starts, and saves pages and positions there when a bar moves. `Macros.txt` is written the same way with an explanation and an example.
+
+Close the game, then:
+
+```
+scripts\shortcut_bars_patch.bat                      # apply to the client folder start_server.ps1 remembers
+scripts\shortcut_bars_patch.bat "<client folder>" --check    # show what is applied
+scripts\shortcut_bars_patch.bat "<client folder>" --revert   # remove it
+```
+
+(Or `py -3 contrib\client-patches\shortcut_bars_patch.py "<client folder>\ImagineClient.exe"`.) Running it again on a client patched with an older build upgrades it. The game checks the client's code, so the patcher also updates the matching hash in `comp_client.dll` and keeps `.orig` backups of both files; publish both with `scripts\publish_update.bat -Add ImagineClient.exe` (the dll is added automatically). The key of `ShortCutBarN_SS` is the same slot position as the main bar's `ShortCutPlayerSS` key.
+
+**Editor for keys, bars and macros.** The game has no menu for these, so `scripts\key_config_tool.bat` opens a small window (Python 3 with tkinter, part of the python.org installer) with three tabs:
+
+- **Keys:** every action in `KeyConfigOption.txt`, grouped (main bar, extra bars, macros, demon bar, movement, windows...). Double-click an action and press the key combination, or pick it from a list. It warns when the key is already used and can move it.
+- **Extra bars:** add or remove bars and set their page, layout and position.
+- **Macros:** up to 10 macros of up to 8 steps (page and slot), one step per press or all at once, and their keys.
+
+Close the game before saving, because the game rewrites `KeyConfigOption.txt` and `ShortcutBars.txt` when it exits. The first save keeps the old files as `.bak`. These three files are personal settings, so they are not published with the updater.
+
+To give the editor to every player, run `scripts\build_key_config_tool.bat` once on the server PC (it needs Python there, players don't). It builds the stand-alone `KeyConfigTool.exe` with PyInstaller, copies it into the client folder and publishes it with the updater, so every launcher downloads it next to `ImagineClient.exe`. Players double-click `KeyConfigTool.exe` in their game folder; it edits the files of the folder it is in. Run the script again after the editor changes (`-NoPublish` only builds and copies). Notes: `docs/client-shortcut-bars-notes.md`; the code is `shortcut_bars.asm` (rebuild with `build_shortcut_bars.py`, needs nasm).
+
+**Borderless fullscreen** (`contrib/client-patches/borderless_fullscreen_patch.py`)
+
+With the game's fullscreen option on, the client no longer switches the monitor into exclusive fullscreen. It opens a borderless window that covers the whole primary monitor at the desktop resolution and renders in windowed mode, so Alt-Tab is instant, the screen doesn't flicker or change resolution, and a second monitor, overlays and screenshots keep working. In fullscreen the game always uses the desktop resolution (`ResolutionX`/`ResolutionY` only apply to windowed mode). Windowed mode is unchanged.
+
+```
+scripts\borderless_fullscreen_patch.bat                      # apply to the client folder start_server.ps1 remembers
+scripts\borderless_fullscreen_patch.bat "<client folder>" --check    # show what is applied
+scripts\borderless_fullscreen_patch.bat "<client folder>" --revert   # remove it
+```
+
+It works together with the other client patches (any order) and updates the hash in `comp_client.dll`; publish both with `scripts\publish_update.bat -Add ImagineClient.exe`.
+
+**Inventory QoL** (channel server and `contrib/qol/stack_sizes.py`)
+
+The client has no buttons for these, so they are chat commands any player can use (not only GMs):
+
+| Command | What it does |
+| --- | --- |
+| `@sort` | Merges partial stacks of the same item and sorts the inventory by category and item. Equipped items keep their slots. |
+| `@sort depo [N]` | The same for item depository box N (1 is the main box). |
+| `@deposit` | Quick stack: moves inventory items into the item depository, but only items the depository already holds. Existing stacks are topped up first, then empty slots are used (a box already holding that item first). |
+| `@deposit all` | Stores every storable item. |
+| `@qol` | Lists these commands. |
+
+Equipped items, Macca and Magnetite never move, and items that can't be stored stay in the inventory. Settings in `channelconfig.xml`: `QoLCommands` (default `true`) turns the commands on, and `QuickDepositAnywhere` (default `true`) lets `@deposit` work anywhere. Set it to `false` to require the depository window to be open.
+
+**Bigger item stacks.** `scripts/stack_sizes.bat` raises the stack limit of stackable items in `BinaryData/Shield/ItemData.sbin`, which the server and the client both read. By default every limit from 10 up is multiplied by 10, capped at 9999 (10 → 100, 100 → 1000, 1000 → 9999). Limits under 10 (items you're only meant to hold a few of) and limits already above 9999 don't change. The numbers can be changed (`-Multiplier`, `-Min`, `-Max`), `-Check` shows the changes without writing, and `-Restore` puts the original file back. Running it again always starts from the original, so limits are never multiplied twice. Restart the server afterwards and publish the file with `publish_update.bat -Add BinaryData\Shield\ItemData.sbin` so every player's client has the same limits.
 
 ### Building on Linux ###
 
@@ -37,7 +115,7 @@ make
 * [Visual Studio 2026](https://visualstudio.microsoft.com/) with the "Desktop development with C++" workload
 * [CMake 4.2+](https://cmake.org) (needed for the Visual Studio 2026 generator; the copy bundled with Visual Studio 2026 works)
 * [Qt 5.12 - 5.15](https://www.qt.io), MSVC build matching your target (64-bit or 32-bit), including the Qt WebEngine module (used by the updater). Without a Qt account you can install it with [aqtinstall](https://github.com/miurahr/aqtinstall): `aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 -m qtwebengine`
-* [OpenSSL](https://www.openssl.org) for Windows (the build scripts use the system OpenSSL)
+* [OpenSSL](https://www.openssl.org) for Windows, series **3.5.x** (LTS). The build always uses the installed OpenSSL; the old bundled OpenSSL 1.0.1t is no longer used. Update it and rebuild when a new 3.5.x comes out, because it is linked into the server programs.
 
 #### Optional Dependencies ####
 
@@ -93,7 +171,7 @@ By default the servers only accept the client on the same PC. The channel server
 1. Start the servers with `scripts\start_server.bat -LanIP auto`. It detects this PC's LAN address (or pass one, e.g. `-LanIP 192.168.1.20`). The address is remembered in _local-server\lan_ip.txt_, and `-LanIP off` goes back to this PC only. _local-server\server_start.log_ shows the address in use.
 2. Open the firewall once, from an administrator PowerShell: `powershell -ExecutionPolicy Bypass -File scripts\allow_lan_firewall.ps1`. It allows TCP 10666 (lobby), 14666 (channel), 10999 (lobby web API) and 10080 (launcher updates) on Private networks, and removes Block rules Windows saved for the server programs if a firewall prompt was cancelled. Your network must be set to Private in Windows settings. `-Remove` undoes it.
 3. On each other PC, set `-ip <server address>` in the client's _ImagineClient.dat_ (keep `-port 10666`).
-4. Accounts: run `scripts\create_test_account.bat` on the server PC, or register through `http://<server address>:10999/api/account/register`.
+4. Accounts: players create their own on the [player portal](#player-portal-accounts-and-characters), `http://<server address>:10999/portal/`. On the server PC `scripts\create_test_account.bat` also works.
 
 **Internet**
 
@@ -113,7 +191,18 @@ The game launcher (_ImagineUpdate.exe_) downloads changed client files from an u
 2. **Serve them.** `scripts\start_server.bat` also starts the update server (HTTP on TCP 10080) whenever something is published, and `scripts\stop_server.bat` stops it. You can also run `scripts\serve_update.bat` on its own. Requests are logged to _local-server\logs\update_server.log_.
 3. **Point launchers at it.** `scripts\set_update_url.bat` sets `BaseURL1` in this PC's _ImagineUpdate.dat_ to `http://<LAN address>:10080/`. On other PCs, edit `BaseURL1` in _ImagineUpdate.dat_ to `http://<server address>:10080/` (the LAN or public address, as for `-ip`). `set_update_url.bat -Restore` goes back to the original file, which is kept as _ImagineUpdate.dat.reimagine_.
 
+**Launcher banner and news.** The launcher shows a web page next to the Start button (`Information =` in _ImagineUpdate.dat_). The update server serves one at `http://<server address>:10080/updatebanner/`: the first steps for new players (create an account on the portal, set keys with _KeyConfigTool.exe_, the `@sort`/`@deposit` commands) and a news list with a server online/offline light. `set_update_url.bat` points the launcher at it together with `BaseURL1` (`-NoBanner` leaves the page alone); on other PCs set `Information = http://<server address>:10080/updatebanner/` by hand. The page is copied the first time from _contrib/updatebanner_ to _local-server\updatebanner_; post news by editing _local-server\updatebanner\news.json_ (date, title, text; newest first). It updates for everyone right away, nothing needs publishing. `start_server.bat` now always starts the update server so the banner is available.
+
 Launchers download a file only if its checksum differs from the player's copy, so publishing a whole folder costs nothing for files players already have. Files you don't publish are never touched. Pointing a launcher at your server replaces the official update server, so the official ReIMAGINE updates stop reaching that client. For a public release, any web server can host the _local-server\update\files_ folder instead.
+
+### Player portal (accounts and characters) ###
+
+The lobby's web server (TCP 10999, already opened by `allow_lan_firewall.ps1`) serves a player portal at `http://<server address>:10999/portal/`. (The address without _/portal/_ is the game client's own login page, which is not meant for a browser.)
+
+- **Create an account** with a username, email and password; it works for the game right away.
+- **Sign in** to see the account (character tickets, CP, last login) and every character: level, experience, HP/MP, base stats, Law/Neutral/Chaos alignment with the LNC value, clan, and the demons in the COMP with their level, stats and familiarity (the partner demon is marked).
+
+The page is _contrib/webroot/portal/index.html_. Its data comes from the new `/api/account/get_characters` call of the lobby (signed in with the same challenge login as the old account manager, so passwords are never sent after registration). The old admin account manager is still at _/accountmanager/_ and now also works from other PCs.
 
 ### English translation of the client ###
 

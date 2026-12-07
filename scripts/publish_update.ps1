@@ -32,6 +32,9 @@ if (-not (Test-Path $rehash)) { Write-Host "comp_rehash.exe not found ($rehash).
 New-Item -ItemType Directory -Force -Path $patch, $base | Out-Null
 if ($Clear) { Get-ChildItem $patch | Remove-Item -Recurse -Force }
 
+# Through the .bat (powershell -File) a comma list arrives as one string.
+$Add = @($Add | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+
 if ($Add.Count) {
     $clientFile = Join-Path $srv 'client_dir.txt'
     if (-not (Test-Path $clientFile)) { Write-Host 'Unknown client folder: run start_server.ps1 -ClientDir <folder> once.'; exit 1 }
@@ -43,6 +46,22 @@ if ($Add.Count) {
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dst) | Out-Null
         Copy-Item -Recurse -Force $src $dst
         Write-Host "added $rel"
+    }
+}
+
+# ImagineClient.exe and comp_client.dll must always be published together:
+# comp_client.dll holds a checksum of the exe's code (the client AI patch
+# updates both), and a launcher that gets only one of them ends up with a
+# client that closes on start.
+$clientFile = Join-Path $srv 'client_dir.txt'
+if ((Test-Path (Join-Path $patch 'ImagineClient.exe')) -and (Test-Path $clientFile)) {
+    $client = (Get-Content $clientFile -First 1).Trim()
+    foreach ($pair in 'ImagineClient.exe', 'comp_client.dll') {
+        $src = Join-Path $client $pair
+        if (Test-Path $src) {
+            Copy-Item -Force $src (Join-Path $patch $pair)
+            Write-Host "included $pair (published as a pair)"
+        }
     }
 }
 

@@ -2,7 +2,7 @@
 
 These scripts build Imagine with Visual Studio 2026 and run a complete local
 server (lobby, world, channel) that a COMP_hack-patched game client can log
-in to. Tested on Windows 10 with VS 2026 Community, Qt 5.15.2, OpenSSL 3.0
+in to. Tested on Windows 10 with VS 2026 Community, Qt 5.15.2, OpenSSL 3.0 (use 3.5.x now)
 and the ReIMAGINE client (version 2.032): character creation and the
 tutorial work.
 
@@ -16,7 +16,7 @@ the `.bat` files run them with PowerShell.
 | Visual Studio 2026 | "Desktop development with C++" workload. Its bundled CMake (4.x) is used automatically. |
 | Git | |
 | Qt 5.15.2, MSVC 64-bit, **with Qt WebEngine** | `install_qt.bat [folder]` installs it without a Qt account (needs Python 3). Default folder `C:\Qt`. |
-| OpenSSL for Windows | e.g. the Shining Light "Win64 OpenSSL" installer (3.0.x works). |
+| OpenSSL for Windows | The Shining Light "Win64 OpenSSL" installer, full version (not Light), of the **3.5.x** LTS series. Older series (3.0 to 3.4) are out of support: the build still works but prints a warning. |
 
 `check_tools.bat` lists what it finds and writes `check_tools.log`.
 
@@ -94,6 +94,32 @@ The server reads the client's `BinaryData` and `Map` folders directly.
    `ImagineClient.dat` (keep `-port 10666`) and start the client.
 4. Accounts: run `create_test_account.bat` on the server PC, or call
    `http://<server address>:10999/api/account/register` from the other PC.
+
+### HTTPS for the web pages (passwords)
+
+The lobby's web server (port 10999: `/portal/`, `/accountmanager/`, the API
+and the in-game web login) uses plain HTTP by default. Registering or
+changing a password then sends the password unencrypted. On one PC or a
+trusted home LAN that is acceptable; **for a server reachable from the
+Internet, turn HTTPS on**:
+
+- `start_server.bat -Https on` creates a self-signed certificate in
+  `local-server\https` (for `localhost`, `127.0.0.1` and the LAN address)
+  and serves the web port over HTTPS only. Browsers show a warning the
+  first time; pages are then at `https://<server address>:10999/portal/`.
+- `start_server.bat -Https C:\path\server.pem` uses your own certificate,
+  for example one from Let's Encrypt for your domain. The file must hold
+  the private key followed by the certificate chain (PEM).
+- `-Https off` goes back to HTTP. The choice is remembered in
+  `local-server\https.txt`.
+
+Without the scripts, set `<member name="WebCertificate">path/to/server.pem</member>`
+in `lobby.xml`. The lobby prints a warning at startup while HTTPS is off,
+and the web pages show one when opened over HTTP from a public address.
+The game connection itself (ports 10666/14666) has its own encryption and
+is not affected. Clients without the `noWebAuth` patch open the web login
+page; with a self-signed certificate that page may be refused, so use a
+real certificate for those.
 
 ## Notes
 

@@ -26,7 +26,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 <head>
     <meta charset="utf-8">
     <title>Account Registration</title>
-    <link rel="stylesheet" href="jquery-ui-1.12.1.trontastic/jquery-ui.css">
+    <link rel="stylesheet" href="jquery-ui-1.14.2.trontastic/jquery-ui.min.css">
     <style type="text/css">
         body{
                 color: white;
@@ -50,13 +50,18 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
     </style>
 </head>
 <body>
-    <!-- <script type="text/javascript" src="jquery-3.2.1.min.js"></script> -->
-    <script type="text/javascript" src="jquery-ui-1.12.1.trontastic/external/jquery/jquery.js"></script>
-    <script type="text/javascript" src="jquery-ui-1.12.1.trontastic/jquery-ui.js"></script>
-    <script type="text/javascript" src="jsSHA-2.3.1/src/sha512.js"></script>
+    <script type="text/javascript" src="jquery-4.1.0/jquery.min.js"></script>
+    <script type="text/javascript" src="jquery-ui-1.14.2.trontastic/jquery-ui.min.js"></script>
+    <script type="text/javascript" src="jsSHA-3.3.3/sha512.js"></script>
     <script>
 
-    var SERVER_URL = "http://127.0.0.1:10999";
+if (location.protocol === "http:" && !/^(localhost|127\.|\[::1\]|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.host)) {
+  var w = document.createElement("div");
+  w.textContent = "Warning: this page is not using HTTPS. Passwords you enter here are sent without encryption. Do not reuse a password from another site.";
+  w.style.cssText = "background:#7a1f1f;color:#fff;padding:10px 14px;font:14px sans-serif;text-align:center";
+  document.body.insertBefore(w, document.body.firstChild);
+}
+    var SERVER_URL = location.protocol.indexOf("http") === 0 ? location.origin : "http://127.0.0.1:10999";
 
     var api;
     var activePage;

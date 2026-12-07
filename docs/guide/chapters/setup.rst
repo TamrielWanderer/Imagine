@@ -358,7 +358,7 @@ instructions accordingly.
 Prerequisites
 ^^^^^^^^^^^^^
 
-- `Visual Studio 2015 <https://visualstudio.microsoft.com/vs/older-downloads/>`_ (newer versions may be possible but have not been tested)
+- `Visual Studio 2026 <https://visualstudio.microsoft.com/downloads/>`_ (the free Community edition is enough)
 
 - `GitKraken <https://www.gitkraken.com>`_ (any Git client software will work)
 
@@ -366,21 +366,13 @@ Prerequisites
 
 - `Qt5 Open Source <https://www.qt.io>`_ (`*Offline Download* <https://www.qt.io/offline-installers>`_)
 
-Visual Studio 2015
+Visual Studio 2026
 ^^^^^^^^^^^^^^^^^^
 
-It's very important that the user either install Visual Studio 2015
-with the Visual C++ features or modify the install to add in these
-features. Without the support for C++ it is not possible to build
-the server. See :ref:`vs2015cpp` below for the options needed to
-enable C++ support.
-
-.. _vs2015cpp:
-
-Installing Visual Studio 2015 with C++ support.
-"""""""""""""""""""""""""""""""""""""""""""""""
-
-.. image:: /_static/vs2015cpp.png
+Install Visual Studio 2026 with the *Desktop development with C++*
+workload, or modify an existing install to add it. Without C++
+support it is not possible to build the server. The workload also
+installs a recent CMake that the build scripts use automatically.
 
 CMake
 ^^^^^
@@ -401,8 +393,8 @@ Qt5
 
 Some of the tools use Qt for the GUI (as it works on Windows,
 macOS and Linux). When installing Qt be sure to select the
-appropriate MSVC 2015 builds (at least 64-bit but 32-bit can be
-handy too). Be sure to check *Qt WebEngine* or the updater will
+appropriate MSVC builds (Qt 5.15.2 *MSVC 2019 64-bit* works with
+Visual Studio 2026; 32-bit can be handy too). Be sure to check *Qt WebEngine* or the updater will
 not build. These options can be seen in :ref:`qtwin`.
 
 .. _qtwin:
@@ -475,20 +467,18 @@ Generate Project
 In the root of the project directory you should see two batch
 files called *vsbuild_x86.bat* and *vsbuild_x64.bat* for 32-bit
 and 64-bit respectively. These can be edited in a text editor. In
-this example the Qt5 directory had to be changed on the
-*CMAKE_PREFIX_PATH* line for 32-bit:
+this example the Qt5 directory is set on the *QT_DIR* line for
+64-bit:
 
 .. code-block:: bash
 
-    set CMAKE_PREFIX_PATH=C:\Qt\5.10.1\msvc2015
-    cmake -DCMAKE_CONFIGURATION_TYPES="Debug;Release" -G"Visual Studio 14 2015" ..
+    set QT_DIR=C:\Qt\5.15.2\msvc2019_64
+    cmake -G"Visual Studio 18 2026" -A "x64" ...
 
-This also needed to be updated for 64-bit as well:
-
-.. code-block:: bash
-
-    set CMAKE_PREFIX_PATH=C:\Qt\5.10.1\msvc2015_64
-    cmake -DCMAKE_CONFIGURATION_TYPES="Debug;Release" -G"Visual Studio 14 2015 Win64" ..
+The 32-bit file uses the matching 32-bit Qt folder and ``-A "Win32"``.
+OpenSSL 3.5 for Windows must also be installed (see the README).
+Alternatively *scripts\\vs2026_build.bat* configures and builds a
+64-bit Release in one step.
 
 Note that this path may very depending on which version of Qt5 was
 installed and to what location. Please look for the appropriate
@@ -504,7 +494,7 @@ Project generation with CMake.
 
 After the CMake generation the *comp_hack.sln* solution file can
 be found in the *build64* directory as shown in :ref:`build64`. The
-project can then be opened and built in Visual Studio 2015 as
+project can then be opened and built in Visual Studio 2026 as
 shown in :ref:`vssolution`.
 
 .. _build64:
@@ -516,8 +506,8 @@ Project solution file in the build64 directory.
 
 .. _vssolution:
 
-Project opened in Visual Studio 2015.
-"""""""""""""""""""""""""""""""""""""
+Project opened in Visual Studio.
+""""""""""""""""""""""""""""""""
 
 .. image:: /_static/vssolution.png
 
