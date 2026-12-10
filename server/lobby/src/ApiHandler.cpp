@@ -2324,6 +2324,16 @@ bool ApiHandler::handlePost(CivetServer* pServer,
 
   bool webGame = method.Left(9) == "/webgame/";
 
+  // Refuse an unknown method before the session is touched. Checking the
+  // login first would use up the client's challenge without sending the
+  // next one, which signs the client out.
+  if (method.Left(8) != "/webapp/" && mParsers.find(method) == mParsers.end()) {
+    mg_printf(pConnection,
+              "HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n");
+
+    return true;
+  }
+
   bool authorized = false;
 
   std::shared_ptr<ApiSession> session;

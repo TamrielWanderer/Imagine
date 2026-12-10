@@ -208,11 +208,31 @@ async function post(path, body) {
 
 // Authenticated requests chain the challenge: one at a time.
 function api(path, extra = {}) {
-  const run = async () => {
+  const call = async () => {
     const res = await post(path, Object.assign({ session_username: session.username,
                                                  challenge: session.challenge }, extra));
     if (res.challenge) session.challenge = sha512(session.hash + res.challenge);
     return res;
+  };
+  // A failed call can leave the server waiting for another challenge answer.
+  // The password hash is still known, so a new challenge signs in again.
+  const renew = async () => {
+    const c = await post("/auth/get_challenge", { username: session.username });
+    if (!c.challenge) throw new Error("unauthorized");
+    session.challenge = sha512(session.hash + c.challenge);
+  };
+  const run = async () => {
+    if (!session) throw new Error("signed out");
+    try { return await call(); }
+    catch (err) {
+      if (err.message === "unauthorized") { await renew(); return call(); }
+      if (err.message === "HTTP 404") {
+        // A lobby from before this page was updated does not know the call
+        await renew().catch(() => {});
+        throw new Error("the server program is older than this page: rebuild the server and start it again");
+      }
+      throw err;
+    }
   };
   const p = queue.then(run, run);
   queue = p.catch(() => {});
