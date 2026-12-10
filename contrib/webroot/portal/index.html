@@ -201,7 +201,195 @@ challenge login (crypto.subtle is not available on plain-http LAN pages).
     .tabs button { flex: 1 1 50%; font-size: 11px; letter-spacing: .08em; border-left: 1px solid var(--line) !important; }
     .result { padding-right: 16px; background-image: none; }
   }
+
+  /* ---- Theme picker ---- */
+  .head-right { margin-left: auto; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
+  header .who { margin-left: 0; }
+  .theme-pick { width: auto; height: 32px; font-size: 12px; background: var(--btn); color: var(--text); }
+  .meter.hp i { background: var(--hp); } .meter.mp i { background: var(--mp); }
+  .meter.hp { background: var(--hp-track); } .meter.mp { background: var(--mp-track); }
+  :root { --hp: var(--chaos); --mp: var(--law); --hp-track: var(--accent-dim); --mp-track: var(--accent-dim); }
+
+  /* ---- Theme "Nave of Ash": charcoal and moon silver, serif headings, rounded placards ---- */
+  [data-theme="nave"] {
+    --bg: #14161C; --panel: #1C2030; --panel2: #161924; --line: #3E465C; --text: #F3EFE6; --muted: #B7B1A6;
+    --accent: #E7E2D6; --accent-dim: #161924; --amber: #C6A15B; --btn: #161924;
+    --law: #7EB6FF; --neutral: #C5C8D0; --chaos: #E07B84; --ok: #8FD9B0; --err: #F09A9A;
+    --serif: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, "Times New Roman", serif;
+  }
+  [data-theme="nave"] body { font: 400 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; letter-spacing: 0; }
+  [data-theme="nave"] body::before { z-index: 0; background: radial-gradient(closest-side at 88% 0%, rgba(231,226,214,.14), transparent 70%),
+      radial-gradient(280px 280px at 0% 100%, rgba(125,255,195,.05), transparent 70%); }
+  [data-theme="nave"] body::after { display: none; }
+  [data-theme="nave"] header { position: relative; min-height: 72px; background: transparent; box-shadow: 0 1px 0 rgba(125,255,195,.4); overflow: hidden; }
+  [data-theme="nave"] header::before { content: ""; position: absolute; bottom: 0; left: 16px; width: 120px; height: 72px;
+      border: 1px solid var(--line); border-bottom: 0; border-radius: 60px 60px 0 0; pointer-events: none; }
+  [data-theme="nave"] header .comp { display: none; }
+  [data-theme="nave"] header h1 { position: relative; padding-left: 14px; font-family: var(--serif); font-size: 28px; letter-spacing: .04em; text-transform: none; }
+  [data-theme="nave"] header h1 span { color: inherit; }
+  [data-theme="nave"] .status-line { position: relative; padding-left: 14px; font-weight: 600; letter-spacing: .16em; }
+  [data-theme="nave"] header .who { text-transform: none; letter-spacing: 0; font-size: 13px; }
+  [data-theme="nave"] header .who::before { display: none; }
+  [data-theme="nave"] .card { border-radius: 16px; padding: 20px; box-shadow: inset 0 0 0 1px rgba(231,226,214,.06); transition: border-color 200ms ease; }
+  [data-theme="nave"] .card:hover { border-color: var(--accent); }
+  [data-theme="nave"] .card::before, [data-theme="nave"] .card::after { display: none; }
+  [data-theme="nave"] h2 { font-family: var(--serif); font-size: 20px; letter-spacing: .02em; text-transform: none; color: var(--text); margin-bottom: 14px; }
+  [data-theme="nave"] h3 { font-family: var(--serif); font-size: 20px; letter-spacing: .02em; text-transform: none; }
+  [data-theme="nave"] label { font-weight: 600; letter-spacing: .14em; }
+  [data-theme="nave"] input, [data-theme="nave"] select { height: 40px; border-radius: 12px; background-color: var(--panel2); padding: 0 12px; font-size: 15px; }
+  [data-theme="nave"] input:hover, [data-theme="nave"] select:hover { border-color: var(--accent); }
+  [data-theme="nave"] button { height: 36px; padding: 0 16px; border-radius: 999px; background: var(--accent); border-color: var(--accent);
+      color: var(--bg); font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+  [data-theme="nave"] button:hover { background: var(--text); }
+  [data-theme="nave"] button.ghost, [data-theme="nave"] .theme-pick { background: var(--panel2); border-color: var(--line); color: var(--text); border-radius: 999px; }
+  [data-theme="nave"] .theme-pick { height: 36px; font-size: 13px; }
+  [data-theme="nave"] button.ghost:hover { border-color: var(--accent); background: var(--panel2); }
+  [data-theme="nave"] .msg { border-radius: 12px; }
+  [data-theme="nave"] .loading::after { width: 10px; height: 10px; border-radius: 50%; background: transparent; border: 2px solid var(--amber);
+      animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: .4; } 50% { opacity: 1; } }
+  [data-theme="nave"] .tabs { width: fit-content; max-width: 100%; flex-wrap: wrap; gap: 4px; padding: 4px; background: var(--panel2); border-radius: 999px; }
+  [data-theme="nave"] .tabs button { flex: none; height: 32px; padding: 0 14px; border: 1px solid transparent; background: transparent; color: var(--muted);
+      font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
+  [data-theme="nave"] .tabs button:hover { border-color: var(--accent); background: transparent; }
+  [data-theme="nave"] .tabs button.on { background: var(--panel); color: var(--text); border-color: var(--line); }
+  [data-theme="nave"] .tabpane { animation: navein 200ms ease; }
+  @keyframes navein { from { opacity: 0; } to { opacity: 1; } }
+  [data-theme="nave"] .summary { border-radius: 12px; overflow: hidden; }
+  [data-theme="nave"] .summary div { font-weight: 600; }
+  [data-theme="nave"] .char-head .biglv { font-family: var(--serif); font-size: 32px; }
+  [data-theme="nave"] .badge { border-radius: 999px; padding: 3px 10px; border-color: transparent; font-weight: 600; }
+  [data-theme="nave"] .badge.Law { background: #243044; } [data-theme="nave"] .badge.Neutral { background: #2A2E38; }
+  [data-theme="nave"] .badge.Chaos { background: #3A2A30; }
+  [data-theme="nave"] .lnc .bar { height: 6px; border-radius: 999px; background: linear-gradient(to right, var(--law), var(--neutral), var(--chaos)); margin: 10px 7px; }
+  [data-theme="nave"] .lnc .pin { top: -4px; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--bg); transform: translateX(-7px); }
+  [data-theme="nave"] .meter { height: 8px; border-radius: 999px; }
+  [data-theme="nave"] .meter i { border-radius: 999px; }
+  [data-theme="nave"] .stats { border: 0; gap: 8px; }
+  [data-theme="nave"] .stats div { border: 0; border-radius: 12px; background: var(--panel2); text-align: center; }
+  [data-theme="nave"] .v { font-weight: 600; }
+  [data-theme="nave"] .table-wrap { border-radius: 12px; }
+  [data-theme="nave"] th, [data-theme="nave"] td { height: 40px; letter-spacing: 0; }
+  [data-theme="nave"] th { font-weight: 600; letter-spacing: .14em; }
+  [data-theme="nave"] tbody tr { transition: background-color 200ms ease; }
+  [data-theme="nave"] tbody tr:hover td { background: #232838; border-bottom-color: var(--line); box-shadow: none; }
+  [data-theme="nave"] .dot { border-radius: 50%; }
+  [data-theme="nave"] .pill { border-radius: 999px; padding: 3px 12px; background: var(--panel2); font-weight: 600; }
+  [data-theme="nave"] .result { border-left-width: 1px; border-radius: 16px; background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none'%3E%3Ccircle cx='50' cy='50' r='46' stroke='%237DFFC3' stroke-dasharray='1 3'/%3E%3Ccircle cx='50' cy='50' r='32' stroke='%233E465C'/%3E%3C/svg%3E"); }
+  [data-theme="nave"] .result b { font-family: var(--serif); font-size: 20px; letter-spacing: .02em; text-transform: none; }
+  [data-theme="nave"] .filters .check { height: 40px; border-radius: 999px; background: var(--panel2); font-weight: 600; }
+  [data-theme="nave"] .place { border-left-width: 1px; border-color: var(--amber); }
+  [data-theme="nave"] .place.p2, [data-theme="nave"] .place.p3 { border-color: var(--line); }
+  [data-theme="nave"] .place-tier { display: grid; place-items: center; min-width: 64px; height: 64px; padding: 0 8px; border-radius: 999px;
+      border: 1px solid var(--amber); background: var(--panel2); font-family: var(--serif); font-size: 22px; color: var(--accent); text-shadow: none; }
+  [data-theme="nave"] .place-time { font-family: var(--serif); }
+  [data-theme="nave"] .place-who { text-transform: none; letter-spacing: 0; font-size: 14px; }
+  [data-theme="nave"] .tier { border-radius: 999px; }
+  [data-theme="nave"] .chip { border-radius: 999px; padding: 2px 9px; border-color: var(--muted); background: transparent; color: var(--text); font-weight: 600; }
+  [data-theme="nave"] .board tr.top td:first-child { box-shadow: inset 2px 0 0 var(--amber); }
+  [data-theme="nave"] .board tr.mine td, [data-theme="nave"] .place.mine { background: #232838; }
+
+  /* ---- Theme "Shearline": warm black and amber signal, heavy sans, sheared corners ---- */
+  [data-theme="shear"] {
+    --bg: #0E0A09; --panel: #181210; --panel2: #221812; --line: #4A332C; --text: #F6EDE6; --muted: #C4A89A;
+    --accent: #FFB020; --accent-dim: #3A2A12; --amber: #FFB020; --btn: #221812; --mag: #3DFFC8; --ink: #1A0E06; --void: #070605;
+    --law: #5BA8FF; --neutral: #D0CBC6; --chaos: #FF4D3A; --ok: #5DDBA3; --err: #FF6A5C;
+    --hp: #FF4D3A; --mp: #3DFFC8; --hp-track: #3A1612; --mp-track: #0E2420;
+    --shear8: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+    --shear14: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  }
+  [data-theme="shear"] body { font: 400 14px/1.4 "Segoe UI", "Helvetica Neue", Arial, system-ui, sans-serif; letter-spacing: 0; padding-top: 2px; }
+  [data-theme="shear"] body::before { z-index: 0; background: repeating-linear-gradient(45deg, rgba(255,176,32,.04) 0 1px, transparent 1px 10px); }
+  [data-theme="shear"] body::after { inset: 0 0 auto 0; height: 2px; z-index: 40; background: var(--chaos); }
+  [data-theme="shear"] :focus-visible { outline-offset: -2px; }
+  [data-theme="shear"] header { top: 2px; min-height: 52px; }
+  [data-theme="shear"] header h1 { font-size: 24px; font-weight: 700; letter-spacing: -.03em; }
+  [data-theme="shear"] .status-line { font-weight: 700; letter-spacing: .2em; }
+  [data-theme="shear"] header .who { font-weight: 700; letter-spacing: .04em; }
+  [data-theme="shear"] .card { border: 0; border-top: 1px solid var(--amber); box-shadow: inset 1px 0 0 var(--line); clip-path: var(--shear14); }
+  [data-theme="shear"] .card::before, [data-theme="shear"] .card::after { display: none; }
+  [data-theme="shear"] h2 { font-weight: 700; }
+  [data-theme="shear"] h3 { font-size: 18px; font-weight: 700; letter-spacing: 0; text-transform: none; }
+  [data-theme="shear"] label { font-weight: 700; }
+  [data-theme="shear"] input, [data-theme="shear"] select { background-color: var(--void); }
+  [data-theme="shear"] input:focus { border-left: 3px solid var(--amber); }
+  [data-theme="shear"] button { height: 34px; padding: 0 14px; border: 0; background: var(--amber); color: var(--ink); font-size: 11px; font-weight: 700;
+      letter-spacing: .08em; clip-path: var(--shear8); transition: background 80ms linear, color 80ms linear; }
+  [data-theme="shear"] button:hover { background: #FFC24A; }
+  [data-theme="shear"] button.ghost { background: var(--panel2); color: var(--text); }
+  [data-theme="shear"] button.ghost:hover { background: var(--panel2); color: var(--amber); }
+  [data-theme="shear"] .tabs { gap: 4px; flex-wrap: wrap; }
+  [data-theme="shear"] .tabs button { flex: none; height: 36px; padding: 0 16px; border: 0; background: transparent; color: var(--muted);
+      letter-spacing: .14em; clip-path: none; transform: skewX(-8deg); }
+  [data-theme="shear"] .tabs button span { display: inline-block; transform: skewX(8deg); }
+  [data-theme="shear"] .tabs button:hover { background: var(--panel2); color: var(--text); }
+  [data-theme="shear"] .tabs button.on { background: var(--amber); color: var(--ink); }
+  [data-theme="shear"] .tabpane { animation: none; }
+  [data-theme="shear"] .summary div { font-weight: 700; }
+  [data-theme="shear"] .summary b { font-weight: 700; }
+  [data-theme="shear"] .v { font-weight: 700; font-size: 16px; }
+  [data-theme="shear"] .k, [data-theme="shear"] .meter-label { font-weight: 700; }
+  [data-theme="shear"] .char-head .biglv { padding: 5px 10px; background: var(--amber); color: var(--ink); font-size: 16px; font-weight: 700; clip-path: var(--shear8); }
+  [data-theme="shear"] .char-head .biglv small { color: var(--ink); font-weight: 700; }
+  [data-theme="shear"] .badge { border: 0; border-left: 3px solid; padding: 2px 8px; font-weight: 700; }
+  [data-theme="shear"] .badge svg { display: none; }
+  [data-theme="shear"] .badge.Law { background: #102033; color: #B9D7FF; border-color: var(--law); }
+  [data-theme="shear"] .badge.Neutral { background: #2A2624; border-color: var(--neutral); }
+  [data-theme="shear"] .badge.Chaos { background: #3A1612; color: #FFD0C8; border-color: var(--chaos); }
+  [data-theme="shear"] .lnc .bar { height: 8px; margin: 8px 6px; background: linear-gradient(90deg, rgba(91,168,255,.7) 0 33%, rgba(208,203,198,.7) 33% 66%, rgba(255,77,58,.7) 66% 100%); }
+  [data-theme="shear"] .lnc .pin { top: -2px; width: 12px; height: 12px; transform: translateX(-6px) rotate(45deg); }
+  [data-theme="shear"] .meter { height: 8px; }
+  [data-theme="shear"] .stats { gap: 1px; background: var(--line); }
+  [data-theme="shear"] .stats div { border: 0; background: var(--panel); }
+  [data-theme="shear"] th, [data-theme="shear"] td { border: 1px solid var(--line); }
+  [data-theme="shear"] th { font-weight: 700; letter-spacing: .08em; }
+  [data-theme="shear"] .table-wrap { border: 0; }
+  [data-theme="shear"] tbody tr:hover td { background: var(--panel2); border-color: var(--line); box-shadow: none; }
+  [data-theme="shear"] .dot.up { background: var(--mag); } [data-theme="shear"] .dot.down { background: var(--chaos); }
+  [data-theme="shear"] .pill { background: var(--panel); border-left: 3px solid var(--line); font-weight: 700; padding: 8px 12px; }
+  [data-theme="shear"] .pill:hover { border-color: var(--line); border-left-color: var(--amber); }
+  [data-theme="shear"] .result { border: 1px solid var(--mag); background-color: var(--void); clip-path: var(--shear14); background-size: 64px 64px; background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none'%3E%3Cpath d='M24 74A42 42 0 1 1 72 80' stroke='%23FFB020' stroke-width='2'/%3E%3Cpath d='M76 30A42 42 0 0 1 42 12' stroke='%233DFFC8'/%3E%3C/svg%3E"); }
+  [data-theme="shear"] .result.none { border-color: var(--line); }
+  [data-theme="shear"] .result b { letter-spacing: 0; text-transform: none; font-weight: 700; }
+  [data-theme="shear"] ul.recipes { display: grid; gap: 4px; }
+  [data-theme="shear"] ul.recipes li { border: 0; padding: 8px 12px; background: var(--panel2); clip-path: var(--shear8); }
+  [data-theme="shear"] ul.recipes ul.recipes li { background: var(--panel); }
+  [data-theme="shear"] .filters .check { font-weight: 700; clip-path: var(--shear8); border: 0; background: var(--panel2); }
+  [data-theme="shear"] .place { background: var(--panel2); border: 0; clip-path: var(--shear8); box-shadow: inset 4px 0 0 var(--amber); }
+  [data-theme="shear"] .place.p2 { box-shadow: inset 4px 0 0 var(--text); } [data-theme="shear"] .place.p3 { box-shadow: inset 4px 0 0 var(--muted); }
+  [data-theme="shear"] .place-rank { font-weight: 700; }
+  [data-theme="shear"] .place-tier { text-shadow: none; font-weight: 700; letter-spacing: -.03em; }
+  [data-theme="shear"] .place-time, [data-theme="shear"] .board .time { font-family: ui-monospace, Menlo, Consolas, monospace; }
+  [data-theme="shear"] .place-who { font-weight: 700; letter-spacing: 0; text-transform: none; font-size: 14px; }
+  [data-theme="shear"] .tier { background: var(--void); font-weight: 700; }
+  [data-theme="shear"] .chip { background: var(--void); font-weight: 700; letter-spacing: .08em; }
+  [data-theme="shear"] .board tr.top td:first-child { box-shadow: inset 4px 0 0 var(--amber); }
+  [data-theme="shear"] .board tr.top:nth-child(2) td:first-child { box-shadow: inset 4px 0 0 var(--text); }
+  [data-theme="shear"] .board tr.top:nth-child(3) td:first-child { box-shadow: inset 4px 0 0 var(--muted); }
+  [data-theme="shear"] .board tr.mine td, [data-theme="shear"] .place.mine { background: #2A1C10; }
+  @media (max-width: 720px) {
+    [data-theme="nave"] header h1 { font-size: 20px; }
+    [data-theme="nave"] .tabs { border-radius: 20px; }
+    [data-theme="shear"] header h1 { font-size: 16px; }
+    [data-theme="nave"] .tabs button, [data-theme="shear"] .tabs button { flex: none; border-left: 0 !important; }
+    [data-theme="nave"] .tabs button { border-left: 1px solid transparent !important; }
+  }
 </style>
+<script>
+// Theme of the portal. The server owner sets the default here: "phosphor"
+// (Phosphor Rite), "nave" (Nave of Ash) or "shear" (Shearline). A player's
+// own choice from the Theme list is kept in the browser and wins over it;
+// a link ending in ?theme=nave opens the page in that theme.
+var DEFAULT_THEME = "phosphor";
+var THEMES = { phosphor: "Phosphor Rite", nave: "Nave of Ash", shear: "Shearline" };
+(function () {
+  var t = new URLSearchParams(location.search).get("theme");
+  try { if (!THEMES[t]) t = localStorage.getItem("portalTheme"); } catch (e) {}
+  document.documentElement.dataset.theme = THEMES[t] ? t : DEFAULT_THEME;
+})();
+</script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -211,15 +399,18 @@ challenge login (crypto.subtle is not available on plain-http LAN pages).
 </defs></svg>
 <header>
   <svg class="comp" width="64" height="40" viewBox="0 0 64 40" aria-hidden="true">
-    <rect x="2" y="2" width="60" height="36" fill="none" stroke="#3CFFB0" stroke-width="1.5"/>
-    <rect x="8" y="8" width="48" height="24" fill="none" stroke="#3CFFB0" stroke-width="1.5"/>
-    <rect x="57" y="18" width="4" height="4" fill="#3CFFB0"/>
+    <rect x="2" y="2" width="60" height="36" fill="none" style="stroke:var(--accent)" stroke-width="1.5"/>
+    <rect x="8" y="8" width="48" height="24" fill="none" style="stroke:var(--accent)" stroke-width="1.5"/>
+    <rect x="57" y="18" width="4" height="4" style="fill:var(--accent)"/>
   </svg>
   <div><h1>Shin Megami Tensei <span>IMAGINE</span></h1>
     <p class="status-line">Player portal // Magnetite link</p></div>
-  <div class="who hidden" id="who"><span id="whoName"></span>
-    <button class="ghost" id="refresh">Refresh</button>
-    <button class="ghost" id="logout">Sign out</button></div>
+  <div class="head-right">
+    <div class="who hidden" id="who"><span id="whoName"></span>
+      <button class="ghost" id="refresh">Refresh</button>
+      <button class="ghost" id="logout">Sign out</button></div>
+    <select id="theme" class="theme-pick" aria-label="Theme" title="Theme"></select>
+  </div>
 </header>
 <main>
   <section id="authView" class="forms">
@@ -252,10 +443,10 @@ challenge login (crypto.subtle is not available on plain-http LAN pages).
 
   <section id="accountView" class="hidden">
     <nav class="tabs" id="tabs">
-      <button data-tab="tabChars" class="on">Characters</button>
-      <button data-tab="tabOnline">Who is online</button>
-      <button data-tab="tabFusion">Fusion calculator</button>
-      <button data-tab="tabClock">Stephen's Clock</button>
+      <button data-tab="tabChars" class="on"><span>Characters</span></button>
+      <button data-tab="tabOnline"><span>Who is online</span></button>
+      <button data-tab="tabFusion"><span>Fusion calculator</span></button>
+      <button data-tab="tabClock"><span>Stephen's Clock</span></button>
     </nav>
 
     <div id="tabChars" class="tabpane">
@@ -302,7 +493,7 @@ challenge login (crypto.subtle is not available on plain-http LAN pages).
       <div id="clockLoading" class="card empty loading">Loading</div>
       <div id="clockBody" class="hidden">
         <div class="card">
-          <h2><svg class="moon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="#E4F7EC"/><circle cx="13" cy="8" r="6" fill="#0B100E"/></svg>Stephen's Clock records</h2>
+          <h2><svg class="moon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" style="fill:var(--text)"/><circle cx="13" cy="8" r="6" style="fill:var(--panel)"/></svg>Stephen's Clock records</h2>
           <p class="hint">Dungeons cleared before the clock stopped. A higher tier ranks first, then the faster clear.</p>
           <div class="filters">
             <div><label for="clockTier">Tier</label><select id="clockTier"></select></div>
@@ -445,7 +636,14 @@ function showTab(id) {
   if (id === "tabFusion") loadFusion().catch(failed("fusionLoading"));
   if (id === "tabClock") loadClock().catch(failed("clockLoading"));
 }
-$("tabs").addEventListener("click", (e) => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); });
+$("tabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && b.dataset.tab) showTab(b.dataset.tab); });
+
+$("theme").innerHTML = Object.entries(THEMES).map(([id, name]) => `<option value="${id}">Theme: ${name}</option>`).join("");
+$("theme").value = document.documentElement.dataset.theme;
+$("theme").addEventListener("change", (e) => {
+  document.documentElement.dataset.theme = e.target.value;
+  try { localStorage.setItem("portalTheme", e.target.value); } catch (err) {}
+});
 
 // ---- Who is online ----
 async function loadOnline() {
@@ -793,9 +991,9 @@ async function load() {
   if (currentTab === "tabOnline") await loadOnline();
 }
 
-function meter(cur, max, color) {
+function meter(cur, max, kind) {
   const pct = max > 0 ? Math.max(0, Math.min(100, cur * 100 / max)) : 0;
-  return `<div class="meter"><i style="width:${pct}%;background:${color}"></i></div>`;
+  return `<div class="meter ${kind}"><i style="width:${pct}%"></i></div>`;
 }
 
 function renderCharacters(list) {
@@ -823,8 +1021,8 @@ function renderCharacters(list) {
           <div class="lnc"><div class="ends"><span>Law</span><span>Neutral</span><span>Chaos</span></div>
             <div class="bar"><div class="pin" style="left:${lncPos}%"></div></div>
             <div class="pos">LNC <b>${c.lnc}</b></div></div>
-          <div class="meter-label"><span>HP</span><b>${c.hp} / ${c.max_hp}</b></div>${meter(c.hp, c.max_hp, "var(--chaos)")}
-          <div class="meter-label"><span>MP</span><b>${c.mp} / ${c.max_mp}</b></div>${meter(c.mp, c.max_mp, "var(--law)")}
+          <div class="meter-label"><span>HP</span><b>${c.hp} / ${c.max_hp}</b></div>${meter(c.hp, c.max_hp, "hp")}
+          <div class="meter-label"><span>MP</span><b>${c.mp} / ${c.max_mp}</b></div>${meter(c.mp, c.max_mp, "mp")}
           <div class="stats">
             ${[["Strength", c.str], ["Magic", c.magic], ["Vitality", c.vit], ["Intelligence", c.int], ["Speed", c.speed], ["Luck", c.luck]]
               .map(([k, v]) => `<div><span class="k">${k}</span><span class="v">${v}</span></div>`).join("")}
