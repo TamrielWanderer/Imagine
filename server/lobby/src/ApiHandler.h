@@ -49,6 +49,7 @@
 #include <unordered_map>
 
 namespace objects {
+class ClockRecord;
 class WebGameSession;
 }
 
@@ -126,6 +127,9 @@ class ApiHandler : public CivetHandler {
   bool Account_GetFusionData(const JsonBox::Object& request,
                              JsonBox::Object& response,
                              const std::shared_ptr<ApiSession>& session);
+  bool Account_GetClockRecords(const JsonBox::Object& request,
+                               JsonBox::Object& response,
+                               const std::shared_ptr<ApiSession>& session);
 
   bool Admin_GetAccounts(const JsonBox::Object& request,
                          JsonBox::Object& response,
@@ -229,6 +233,10 @@ class ApiHandler : public CivetHandler {
   /// Builds the data of the player portal's fusion calculator from the
   /// binary definitions (done once, the data never changes while running).
   void BuildFusionData();
+
+  /// Writes the plain fields of a Stephen's Clock record
+  static void ClockRecordJson(
+      const std::shared_ptr<objects::ClockRecord>& record, JsonBox::Object& r);
 
   /// Data of the player portal's fusion calculator
   JsonBox::Object mFusionData;

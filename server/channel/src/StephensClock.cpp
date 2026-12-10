@@ -32,11 +32,15 @@
 
 // object Includes
 #include <ChannelConfig.h>
+#include <Character.h>
+#include <ClockRecord.h>
 #include <EnemyBase.h>
 #include <EntityStats.h>
 #include <InstanceAccess.h>
 #include <ItemDrop.h>
 #include <MiTimeLimitData.h>
+#include <MiZoneBasicData.h>
+#include <MiZoneData.h>
 #include <ServerZone.h>
 #include <ServerZoneInstance.h>
 #include <ServerZoneInstanceVariant.h>
@@ -59,6 +63,7 @@
 #include "ZoneManager.h"
 
 // Standard C++11 Includes
+#include <ctime>
 #include <iterator>
 #include <set>
 #include <unordered_map>
@@ -422,6 +427,12 @@ void StephensClock::InstanceEntering(
   instance->SetClockLevel((uint8_t)level);
   instance->SetClockPartySize(partySize);
   instance->SetClockBossKills(0);
+  instance->SetClockDeaths(0);
+  instance->SetClockStart(ChannelServer::GetServerTime());
+
+  auto ownerCharacter = ownerState->GetCharacterState()->GetEntity();
+  instance->SetClockOwnerName(ownerCharacter ? ownerCharacter->GetName() : "");
+
   instance->SetClockExpired(false);
   instance->SetClockComplete(false);
   instance->SetClockTier(tier);
@@ -961,8 +972,15 @@ void StephensClock::PlayersKilled(const std::shared_ptr<ChannelServer>& server,
                                   const std::shared_ptr<ZoneInstance>& instance,
                                   size_t count) {
   auto conf = GetConf(server);
-  if (!conf || !count || !IsRewarding(instance) ||
-      instance->GetClockComplete()) {
+  if (!conf || !count || !IsRun(instance) || instance->GetClockComplete()) {
+    return;
+  }
+
+  // Counted for the run's record, also after the clock stopped
+  size_t deaths = (size_t)instance->GetClockDeaths() + count;
+  instance->SetClockDeaths((uint16_t)(deaths > 0xFFFF ? 0xFFFF : deaths));
+
+  if (!IsRewarding(instance)) {
     return;
   }
 
@@ -1056,6 +1074,9 @@ void StephensClock::Complete(const std::shared_ptr<ChannelServer>& server,
   instance->SetClockComplete(true);
   instance->ClearClockBoonOffer();
 
+  uint64_t now = ChannelServer::GetServerTime();
+  SaveRecord(server, instance, now);
+
   if (instance->GetClockExpired()) {
     TellAll(server, instance,
             "Dungeon cleared, but Stephen's Clock had already stopped.");
@@ -1063,7 +1084,6 @@ void StephensClock::Complete(const std::shared_ptr<ChannelServer>& server,
   }
 
   // Stop the countdown; the rewards stay until everyone has left
-  uint64_t now = ChannelServer::GetServerTime();
   libcomp::String left = TimeString(now, instance->GetClockExpire());
   instance->SetClockExpire(0);
   for (auto client : instance->GetConnections()) {
@@ -1098,6 +1118,82 @@ void StephensClock::Complete(const std::shared_ptr<ChannelServer>& server,
       instance->SetClockRewardPending(next);
     }
   }
+}
+
+void StephensClock::SaveRecord(const std::shared_ptr<ChannelServer>& server,
+                               const std::shared_ptr<ZoneInstance>& instance,
+                               uint64_t now) {
+  auto worldDB = server->GetWorldDatabase();
+  auto def = instance->GetDefinition();
+  if (!worldDB || !def) {
+    return;
+  }
+
+  // The dungeon is known to players by the name of its first zone
+  libcomp::String dungeon;
+  if (def->ZoneIDsCount() > 0) {
+    auto zoneData =
+        server->GetDefinitionManager()->GetZoneData(def->GetZoneIDs(0));
+    if (zoneData) {
+      dungeon = zoneData->GetBasic()->GetName();
+    }
+  }
+
+  if (dungeon.IsEmpty()) {
+    dungeon = libcomp::String("Dungeon %1").Arg(def->GetID());
+  }
+
+  // Everyone who is in the dungeon at the clear, the clock's owner first
+  libcomp::String owner = instance->GetClockOwnerName();
+  std::list<libcomp::String> names;
+  for (auto client : instance->GetConnections()) {
+    auto cState = client->GetClientState()->GetCharacterState();
+    auto character = cState ? cState->GetEntity() : nullptr;
+    if (character && character->GetName() != owner) {
+      names.push_back(character->GetName());
+    } else if (character) {
+      names.push_front(character->GetName());
+    }
+  }
+
+  libcomp::String rules;
+  for (uint8_t m : instance->GetClockModifiers()) {
+    if (m >= 1 && m <= MODIFIER_COUNT) {
+      rules += libcomp::String(rules.IsEmpty() ? "%1" : ",%1")
+                   .Arg(MODIFIERS[m].Name);
+    }
+  }
+
+  uint32_t boons = 0;
+  for (auto& pair : instance->GetClockBoons()) {
+    boons += pair.second;
+  }
+
+  bool inTime = !instance->GetClockExpired();
+  uint64_t start = instance->GetClockStart();
+  uint64_t expire = instance->GetClockExpire();
+
+  auto record = libcomp::PersistentObject::New<objects::ClockRecord>(true);
+  record->SetTier(instance->GetClockTier());
+  record->SetInstanceID(def->GetID());
+  record->SetDungeon(dungeon);
+  record->SetOwner(owner);
+  record->SetMembers(libcomp::String::Join(names, ","));
+  record->SetPartySize(instance->GetClockPartySize());
+  record->SetPartyLevel(instance->GetClockLevel());
+  record->SetClearTime(
+      start && now > start ? (uint32_t)((now - start) / 1000000ULL) : 0);
+  record->SetTimeLeft(
+      inTime && expire > now ? (uint32_t)((expire - now) / 1000000ULL) : 0);
+  record->SetInTime(inTime);
+  record->SetDeaths(instance->GetClockDeaths());
+  record->SetKills(instance->GetClockKills());
+  record->SetBossKills(instance->GetClockBossKills());
+  record->SetBoons((uint8_t)(boons > 255 ? 255 : boons));
+  record->SetRules(rules);
+  record->SetTimestamp((uint32_t)std::time(0));
+
+  worldDB->QueueInsert(record);
 }
 
 void StephensClock::SendTimer(

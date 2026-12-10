@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objgen>
+    <!-- One finished Stephen's Clock run (docs/stephens-clock.md). Written
+         by the channel when the dungeon is cleared, read by the lobby for
+         the player portal's leaderboard. Names are kept as text so a record
+         outlives the characters. -->
+    <object name="ClockRecord" location="world">
+        <member type="u8" name="Tier" key="true" unique="false"/>
+        <!-- Instance definition ID and the name of its first zone -->
+        <member type="u32" name="InstanceID"/>
+        <member type="string" name="Dungeon"/>
+        <!-- Character that used the clock -->
+        <member type="string" name="Owner"/>
+        <!-- Characters in the dungeon when it was cleared, split by "," -->
+        <member type="string" name="Members"/>
+        <member type="u8" name="PartySize"/>
+        <member type="u8" name="PartyLevel"/>
+        <!-- Seconds from the start of the run to the clear -->
+        <member type="u32" name="ClearTime"/>
+        <!-- Seconds left on the clock (0 if it had stopped) -->
+        <member type="u32" name="TimeLeft"/>
+        <!-- false if the dungeon was cleared after the clock stopped -->
+        <member type="bool" name="InTime"/>
+        <member type="u16" name="Deaths"/>
+        <member type="u16" name="Kills"/>
+        <member type="u8" name="BossKills"/>
+        <member type="u8" name="Boons"/>
+        <!-- Names of the rules of the run, split by "," -->
+        <member type="string" name="Rules"/>
+        <member type="u32" name="Timestamp"/>
+    </object>
+</objgen>

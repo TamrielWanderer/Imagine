@@ -35,6 +35,7 @@
 #include "CharacterProgress.h"
 #include "Clan.h"
 #include "ClanMember.h"
+#include "ClockRecord.h"
 #include "CultureData.h"
 #include "Demon.h"
 #include "DemonBox.h"
@@ -97,6 +98,10 @@ bool libhack::PersistentObjectInitialize() {
   libcomp::PersistentObject::RegisterType(
       typeid(objects::ClanMember), objects::ClanMember::GetMetadata(),
       []() { return (libcomp::PersistentObject*)new objects::ClanMember(); });
+
+  libcomp::PersistentObject::RegisterType(
+      typeid(objects::ClockRecord), objects::ClockRecord::GetMetadata(),
+      []() { return (libcomp::PersistentObject*)new objects::ClockRecord(); });
 
   libcomp::PersistentObject::RegisterType(
       typeid(objects::CultureData), objects::CultureData::GetMetadata(),

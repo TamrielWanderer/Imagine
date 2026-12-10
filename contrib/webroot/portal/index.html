@@ -136,6 +136,7 @@ challenge login (crypto.subtle is not available on plain-http LAN pages).
       <button data-tab="tabChars" class="on">Characters</button>
       <button data-tab="tabOnline">Who is online</button>
       <button data-tab="tabFusion">Fusion calculator</button>
+      <button data-tab="tabClock">Stephen's Clock</button>
     </nav>
 
     <div id="tabChars">
@@ -175,6 +176,25 @@ challenge login (crypto.subtle is not available on plain-http LAN pages).
           <div id="fuseCompPick"></div>
           <div id="fuseComp"></div>
         </div>
+      </div>
+    </div>
+
+    <div id="tabClock" class="hidden">
+      <div id="clockLoading" class="card empty">Loading...</div>
+      <div id="clockBody" class="hidden">
+        <div class="card">
+          <h2>Stephen's Clock records</h2>
+          <p class="hint">Dungeons cleared before the clock stopped. A higher tier ranks first, then the faster clear.</p>
+          <div class="filters">
+            <div><label for="clockTier">Tier</label><select id="clockTier"></select></div>
+            <div><label for="clockDungeon">Dungeon</label><select id="clockDungeon"></select></div>
+            <div><label for="clockParty">Party</label><select id="clockParty">
+              <option value="">Any size</option><option value="1">Solo</option><option value="2">2 or more</option></select></div>
+            <label class="check"><input type="checkbox" id="clockMine"> My runs only</label>
+          </div>
+        </div>
+        <div id="clockPodium" class="podium"></div>
+        <div class="card" id="clockTable"></div>
       </div>
     </div>
   </section>
@@ -286,7 +306,7 @@ $("logout").addEventListener("click", () => {
   $("authView").classList.remove("hidden");
 });
 $("refresh").addEventListener("click", () => {
-  const work = currentTab === "tabOnline" ? loadOnline() : load();
+  const work = currentTab === "tabOnline" ? loadOnline() : currentTab === "tabClock" ? loadClock() : load();
   work.catch(err => alert("Refresh failed: " + err.message));
 });
 
@@ -303,6 +323,7 @@ function showTab(id) {
   };
   if (id === "tabOnline") loadOnline().catch(failed("online"));
   if (id === "tabFusion") loadFusion().catch(failed("fusionLoading"));
+  if (id === "tabClock") loadClock().catch(failed("clockLoading"));
 }
 $("tabs").addEventListener("click", (e) => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); });
 
@@ -329,6 +350,73 @@ async function loadOnline() {
       </div>`;
   }).join("") + `<p class="hint">Updated ${esc(new Date().toLocaleTimeString())}. Use Refresh for the current list.</p>`;
 }
+
+// ---- Stephen's Clock records ----
+const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
+const clockTime = (sec) => { sec = Math.max(0, sec | 0); const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, x = sec % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
+let clockRecords = null;
+
+async function loadClock() {
+  const res = await api("/account/get_clock_records");
+  clockRecords = (res.records || []).slice();
+  // Best first: in time, the higher tier, the faster clear
+  clockRecords.sort((a, b) => (b.in_time - a.in_time) || (b.tier - a.tier) || (a.time - b.time) || (a.when - b.when));
+  const keepT = $("clockTier").value, keepD = $("clockDungeon").value;
+  const tiers = [...new Set(clockRecords.map(r => r.tier))].sort((a, b) => b - a);
+  $("clockTier").innerHTML = `<option value="">All tiers</option>` +
+    tiers.map(t => `<option value="${t}">Tier ${ROMAN[t] || t}</option>`).join("");
+  const dungeons = [...new Set(clockRecords.map(r => r.dungeon))].sort((a, b) => a.localeCompare(b));
+  $("clockDungeon").innerHTML = `<option value="">All dungeons</option>` +
+    dungeons.map(d => `<option>${esc(d)}</option>`).join("");
+  $("clockTier").value = tiers.includes(Number(keepT)) ? keepT : "";
+  $("clockDungeon").value = dungeons.includes(keepD) ? keepD : "";
+  $("clockLoading").classList.add("hidden");
+  $("clockBody").classList.remove("hidden");
+  renderClock();
+}
+
+function clockParty(r) {
+  const names = r.members && r.members.length ? r.members : [r.owner];
+  return names.map(n => `<span class="${n === r.owner ? "lead" : ""}">${esc(n)}</span>`).join(", ");
+}
+const clockRules = (r) => (r.rules || []).map(x => `<span class="chip">${esc(x)}</span>`).join("");
+
+function renderClock() {
+  const tier = Number($("clockTier").value) || 0, dungeon = $("clockDungeon").value,
+        party = $("clockParty").value, mine = $("clockMine").checked;
+  const match = (r) => (!tier || r.tier === tier) && (!dungeon || r.dungeon === dungeon) &&
+    (!party || (party === "1" ? r.party_size <= 1 : r.party_size > 1)) && (!mine || r.mine);
+  const ranked = clockRecords.filter(r => r.in_time && match(r));
+  // Clears after the clock stopped are only part of a player's own history
+  const late = mine ? clockRecords.filter(r => !r.in_time && match(r)).sort((a, b) => b.when - a.when) : [];
+
+  const medal = ["First", "Second", "Third"];
+  $("clockPodium").innerHTML = ranked.slice(0, 3).map((r, i) => `<div class="card place p${i + 1}${r.mine ? " mine" : ""}">
+      <div class="place-rank">${medal[i]}</div>
+      <div class="place-tier" title="Tier ${r.tier}">${ROMAN[r.tier] || r.tier}</div>
+      <div class="place-time">${clockTime(r.time)}</div>
+      <div class="place-who">${clockParty(r)}</div>
+      <div class="lvl">${esc(r.dungeon)} &middot; ${clockTime(r.left)} left</div>
+    </div>`).join("");
+
+  const row = (r, rank) => `<tr class="${r.mine ? "mine" : ""}${r.in_time ? "" : " late"}">
+      <td class="num rank">${rank}</td><td><span class="tier t${r.tier}">${ROMAN[r.tier] || r.tier}</span></td>
+      <td>${esc(r.dungeon)}<div class="rules">${clockRules(r)}</div></td>
+      <td>${clockParty(r)}<div class="lvl">Lv ${r.party_level}${r.party_size > 1 ? " &middot; " + r.party_size + " players" : ""}</div></td>
+      <td class="num time">${clockTime(r.time)}</td><td class="num">${r.in_time ? clockTime(r.left) : "stopped"}</td>
+      <td class="num">${r.deaths}</td><td class="num">${r.boons}</td>
+      <td class="num date">${esc(new Date(r.when * 1000).toLocaleDateString())}</td></tr>`;
+  const rows = ranked.map((r, i) => row(r, i + 1)).concat(late.map(r => row(r, "&ndash;")));
+  $("clockTable").innerHTML = rows.length ? `<div style="overflow-x:auto"><table class="board"><thead><tr><th class="num">#</th>
+      <th>Tier</th><th>Dungeon and rules</th><th>Party</th><th class="num">Clear time</th><th class="num">Time left</th>
+      <th class="num">Deaths</th><th class="num">Boons</th><th class="num">Date</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>
+      <p class="hint">${ranked.length} ranked run${ranked.length === 1 ? "" : "s"}${late.length ? `, ${late.length} cleared after the clock stopped` : ""}.
+        The name in bold used the clock. Your own runs are marked.</p>`
+    : `<p class="empty">${clockRecords.length ? "No run matches these filters." :
+        "Nobody has cleared a dungeon on Stephen's Clock yet. Wind a clock, open a dungeon and be the first."}</p>`;
+}
+for (const id of ["clockTier", "clockDungeon", "clockParty", "clockMine"]) $(id).addEventListener("change", renderClock);
 
 // ---- Fusion calculator ----
 const RACES = {1:"Seraphim",2:"Entity",3:"Demon God",4:"Vile",5:"Avian",6:"Goddess",7:"Heavenly God",8:"Raptor",

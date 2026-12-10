@@ -205,6 +205,10 @@ class StephensClock {
                      const std::shared_ptr<ZoneInstance>& instance);
   static void Complete(const std::shared_ptr<ChannelServer>& server,
                        const std::shared_ptr<ZoneInstance>& instance);
+  /// Write the record of a cleared run to the world database
+  static void SaveRecord(const std::shared_ptr<ChannelServer>& server,
+                         const std::shared_ptr<ZoneInstance>& instance,
+                         uint64_t now);
   static void OfferBoons(const std::shared_ptr<ChannelServer>& server,
                          const std::shared_ptr<ZoneInstance>& instance);
   static void TakeBoon(const std::shared_ptr<ChannelServer>& server,

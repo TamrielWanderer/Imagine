@@ -50,6 +50,7 @@
 #include <CharacterLogin.h>
 #include <CharacterProgress.h>
 #include <Clan.h>
+#include <ClockRecord.h>
 #include <Demon.h>
 #include <DemonBox.h>
 #include <EntityStats.h>
@@ -103,6 +104,8 @@ ApiHandler::ApiHandler(const std::shared_ptr<objects::LobbyConfig>& config,
   mParsers["/account/get_characters"] = &ApiHandler::Account_GetCharacters;
   mParsers["/account/get_online"] = &ApiHandler::Account_GetOnline;
   mParsers["/account/get_fusion_data"] = &ApiHandler::Account_GetFusionData;
+  mParsers["/account/get_clock_records"] =
+      &ApiHandler::Account_GetClockRecords;
   mParsers["/admin/get_accounts"] = &ApiHandler::Admin_GetAccounts;
   mParsers["/admin/get_account"] = &ApiHandler::Admin_GetAccount;
   mParsers["/admin/delete_account"] = &ApiHandler::Admin_DeleteAccount;
@@ -1249,6 +1252,141 @@ bool ApiHandler::Account_GetFusionData(
   }
 
   return true;
+}
+
+bool ApiHandler::Account_GetClockRecords(
+    const JsonBox::Object& request, JsonBox::Object& response,
+    const std::shared_ptr<ApiSession>& session) {
+  (void)request;
+
+  // Most records sent: the best runs, and the newest runs of the account
+  const size_t MAX_RANKED = 300;
+  const size_t MAX_OWN = 100;
+
+  auto account =
+      objects::Account::LoadAccountByUsername(GetDatabase(), session->username);
+  if (!account) {
+    return false;
+  }
+
+  auto split = [](const libcomp::String& text) {
+    JsonBox::Array parts;
+    for (auto& part : text.Split(",")) {
+      if (!part.IsEmpty()) {
+        parts.push_back(part.ToUtf8());
+      }
+    }
+    return parts;
+  };
+
+  JsonBox::Array records;
+  size_t total = 0;
+  for (auto world : mServer->GetWorlds()) {
+    auto registered = world->GetRegisteredWorld();
+    auto worldDB = world->GetWorldDatabase();
+    if (!registered || !worldDB) {
+      continue;
+    }
+
+    std::set<libcomp::String> ownNames;
+    for (auto character : objects::Character::LoadCharacterListByAccount(
+             worldDB, account->GetUUID())) {
+      if (character) {
+        ownNames.insert(character->GetName());
+      }
+    }
+
+    auto all = libcomp::PersistentObject::LoadAll<objects::ClockRecord>(worldDB);
+    total += all.size();
+
+    // Best first: in time, then the higher tier, then the faster clear
+    all.sort([](const std::shared_ptr<objects::ClockRecord>& a,
+                const std::shared_ptr<objects::ClockRecord>& b) {
+      if (a->GetInTime() != b->GetInTime()) {
+        return a->GetInTime();
+      }
+      if (a->GetTier() != b->GetTier()) {
+        return a->GetTier() > b->GetTier();
+      }
+      if (a->GetClearTime() != b->GetClearTime()) {
+        return a->GetClearTime() < b->GetClearTime();
+      }
+      return a->GetTimestamp() < b->GetTimestamp();
+    });
+
+    // Runs of the account that are not among the best: newest first
+    std::list<std::shared_ptr<objects::ClockRecord>> own;
+
+    size_t ranked = 0;
+    for (auto record : all) {
+      bool mine = false;
+      for (auto& name : record->GetMembers().Split(",")) {
+        if (ownNames.find(name) != ownNames.end()) {
+          mine = true;
+          break;
+        }
+      }
+
+      if (ranked >= MAX_RANKED) {
+        if (mine) {
+          own.push_back(record);
+        }
+        continue;
+      }
+      ranked++;
+
+      JsonBox::Object r;
+      ClockRecordJson(record, r);
+      r["members"] = split(record->GetMembers());
+      r["rules"] = split(record->GetRules());
+      r["world"] = registered->GetName().ToUtf8();
+      r["mine"] = mine;
+      records.push_back(r);
+    }
+
+    own.sort([](const std::shared_ptr<objects::ClockRecord>& a,
+                const std::shared_ptr<objects::ClockRecord>& b) {
+      return a->GetTimestamp() > b->GetTimestamp();
+    });
+
+    size_t sent = 0;
+    for (auto record : own) {
+      if (sent++ >= MAX_OWN) {
+        break;
+      }
+
+      JsonBox::Object r;
+      ClockRecordJson(record, r);
+      r["members"] = split(record->GetMembers());
+      r["rules"] = split(record->GetRules());
+      r["world"] = registered->GetName().ToUtf8();
+      r["mine"] = true;
+      records.push_back(r);
+    }
+  }
+
+  response["records"] = records;
+  response["total"] = (int)total;
+
+  return true;
+}
+
+void ApiHandler::ClockRecordJson(
+    const std::shared_ptr<objects::ClockRecord>& record, JsonBox::Object& r) {
+  r["tier"] = (int)record->GetTier();
+  r["instance"] = (int)record->GetInstanceID();
+  r["dungeon"] = record->GetDungeon().ToUtf8();
+  r["owner"] = record->GetOwner().ToUtf8();
+  r["party_size"] = (int)record->GetPartySize();
+  r["party_level"] = (int)record->GetPartyLevel();
+  r["time"] = (int)record->GetClearTime();
+  r["left"] = (int)record->GetTimeLeft();
+  r["in_time"] = record->GetInTime();
+  r["deaths"] = (int)record->GetDeaths();
+  r["kills"] = (int)record->GetKills();
+  r["bosses"] = (int)record->GetBossKills();
+  r["boons"] = (int)record->GetBoons();
+  r["when"] = (int)record->GetTimestamp();
 }
 
 bool ApiHandler::Admin_Online(const JsonBox::Object& request,

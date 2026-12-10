@@ -104,6 +104,7 @@ SET(${PROJECT_NAME}_SCHEMA
     schema/ailogic.xml
     schema/character.xml
     schema/clan.xml
+    schema/clockrecord.xml
     schema/demon.xml
     schema/enemy.xml
     schema/event.xml
@@ -323,6 +324,8 @@ OBJGEN_XML(${PROJECT_NAME}_STRUCTS
     ClanInfo.cpp
     ClanMember.h
     ClanMember.cpp
+    ClockRecord.h
+    ClockRecord.cpp
     ChannelLogin.h
     ChannelLogin.cpp
     CharacterLogin.h
