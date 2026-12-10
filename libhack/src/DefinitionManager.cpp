@@ -590,6 +590,79 @@ const std::shared_ptr<objects::MiTitleData> DefinitionManager::GetTitleData(
 std::set<int16_t> DefinitionManager::GetTitleIDs() { return mTitleIDs; }
 
 const std::list<std::shared_ptr<objects::MiTriUnionSpecialData>>
+DefinitionManager::GetAllTriUnionSpecialData() {
+  std::list<std::shared_ptr<objects::MiTriUnionSpecialData>> result;
+  for (auto &pair : mTriUnionSpecialData) {
+    result.push_back(pair.second);
+  }
+
+  result.sort([](const std::shared_ptr<objects::MiTriUnionSpecialData> &a,
+                 const std::shared_ptr<objects::MiTriUnionSpecialData> &b) {
+    return a->GetID() < b->GetID();
+  });
+
+  return result;
+}
+
+namespace {
+
+/**
+ * Search a name lookup for a piece of text, ignoring case.
+ * @param lookup Map of names to IDs
+ * @param text Text to search for
+ * @param max Maximum number of results, 0 for no limit
+ * @return The exact match alone if there is one, otherwise all names
+ *  containing the text ordered by ID
+ */
+std::list<std::pair<uint32_t, libcomp::String>> FindByName(
+    const std::unordered_map<libcomp::String, uint32_t> &lookup,
+    const libcomp::String &text, size_t max) {
+  std::list<std::pair<uint32_t, libcomp::String>> result;
+
+  auto needle = text.ToLower().ToUtf8();
+  if (needle.empty()) {
+    return result;
+  }
+
+  std::list<std::pair<uint32_t, libcomp::String>> exact;
+  for (auto &pair : lookup) {
+    auto name = pair.first.ToLower().ToUtf8();
+    if (name == needle) {
+      exact.push_back(std::make_pair(pair.second, pair.first));
+    } else if (name.find(needle) != std::string::npos) {
+      result.push_back(std::make_pair(pair.second, pair.first));
+    }
+  }
+
+  if (!exact.empty()) {
+    result = exact;
+  }
+
+  result.sort([](const std::pair<uint32_t, libcomp::String> &a,
+                 const std::pair<uint32_t, libcomp::String> &b) {
+    return a.first < b.first;
+  });
+
+  if (max && result.size() > max) {
+    result.resize(max);
+  }
+
+  return result;
+}
+
+}  // namespace
+
+std::list<std::pair<uint32_t, libcomp::String>>
+DefinitionManager::FindItemsByName(const libcomp::String &text, size_t max) {
+  return FindByName(mCItemNameLookup, text, max);
+}
+
+std::list<std::pair<uint32_t, libcomp::String>>
+DefinitionManager::FindDevilsByName(const libcomp::String &text, size_t max) {
+  return FindByName(mDevilNameLookup, text, max);
+}
+
+const std::list<std::shared_ptr<objects::MiTriUnionSpecialData>>
 DefinitionManager::GetTriUnionSpecialData(uint32_t sourceDemonTypeID) {
   std::list<std::shared_ptr<objects::MiTriUnionSpecialData>> result;
   auto it = mTriUnionSpecialDataBySourceID.find(sourceDemonTypeID);

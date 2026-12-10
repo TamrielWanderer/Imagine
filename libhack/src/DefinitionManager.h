@@ -725,6 +725,33 @@ class DefinitionManager {
   GetTriUnionSpecialData(uint32_t sourceDemonTypeID);
 
   /**
+   * Get every special fusion definition, ordered by ID
+   * @return List of pointers to all special fusion definitions
+   */
+  const std::list<std::shared_ptr<objects::MiTriUnionSpecialData>>
+  GetAllTriUnionSpecialData();
+
+  /**
+   * Find items by name. An exact match (ignoring case) is returned alone,
+   * otherwise every item with the text anywhere in its name is returned.
+   * @param text Text to search for, case insensitive
+   * @param max Maximum number of results, 0 for no limit
+   * @return List of item ID and name pairs ordered by ID
+   */
+  std::list<std::pair<uint32_t, libcomp::String>> FindItemsByName(
+      const libcomp::String& text, size_t max = 0);
+
+  /**
+   * Find devils by name. An exact match (ignoring case) is returned alone,
+   * otherwise every devil with the text anywhere in its name is returned.
+   * @param text Text to search for, case insensitive
+   * @param max Maximum number of results, 0 for no limit
+   * @return List of devil ID and name pairs ordered by ID
+   */
+  std::list<std::pair<uint32_t, libcomp::String>> FindDevilsByName(
+      const libcomp::String& text, size_t max = 0);
+
+  /**
    * Get the base data of an Ultimate Battle match type
    * @param UBTypeID ID of an Ultimate Battle match type
    * @return Pointer to the matching Ultimate Battle match type definition, null

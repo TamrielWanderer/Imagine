@@ -29,6 +29,9 @@ FILE(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/objgen)
 SET(${PROJECT_NAME}_SRCS
     ${CMAKE_SOURCE_DIR}/libcomp/libcomp/src/WindowsServiceMain.cpp
 
+    # Fusion tables shared with the channel (player portal fusion calculator)
+    ${CMAKE_SOURCE_DIR}/server/channel/src/FusionTables.cpp
+
     src/AccountManager.cpp
     src/ApiHandler.cpp
     src/ClientState.cpp
@@ -156,6 +159,7 @@ SET_TARGET_PROPERTIES(${PROJECT_NAME} PROPERTIES FOLDER "Server")
 TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_BINARY_DIR}/objgen
     ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_SOURCE_DIR}/server/channel/src
     ${CMAKE_CURRENT_BINARY_DIR}/res/login
 )
 

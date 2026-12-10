@@ -10,8 +10,13 @@ HOW TO USE
 - Where a command takes DEMON, type the word demon to target your
   summoned partner demon instead of your character.
 - NAME is a character name and is case sensitive.
-- IDs are the reliable way to pick items, demons and skills. Names must
-  match the game data exactly, which is mostly Japanese.
+- Items and demons can be picked by ID or by NAME. NAME is the name in
+  the server's game data: English when the server uses a translated
+  client folder, Japanese otherwise. A part of the name is enough and
+  case does not matter (@item medicine, @contract pixie). If more than
+  one name matches, the matches are listed with their IDs.
+- @search item TEXT and @search demon TEXT list names and IDs.
+- Skills are picked by ID only.
 
 PLAYER COMMANDS (no GM level needed, see QoLCommands in channelconfig.xml)
 ------------------------------------------------------------------------
@@ -116,13 +121,20 @@ CHARACTER AND DEMON PROGRESS
 DEMONS
 ------------------------------------------------------------------------
 @contract ID|NAME
-    Adds demon given by its ID or NAME to your COMP.
+    Adds demon given by its ID or NAME to your COMP. NAME can be a part
+    of the name, in quotes if it has spaces: @contract "jack frost".
+
+@search item|demon TEXT...
+    Lists the items or demons with TEXT in their name, with their IDs
+    (the first 15). Case does not matter.
 
 ITEMS, MONEY AND CURRENCIES
 ------------------------------------------------------------------------
 @item ID|NAME [QTY]
     Adds the item given by the ID or NAME in the specified quantity to
     the player's inventory. The NAME may be 'macca' or 'mag' instead.
+    NAME can be a part of the name and needs no quotes:
+    @item life stone 5
 
 @post ID [NAME]
     Adds the post item given by the ID to the character specified by
@@ -196,7 +208,8 @@ COMBAT TESTING (STATUS, TOKUSEI, ENEMIES)
 @enemy ID|NAME [AI [X Y [ROT]]]
     Spawns the enemy with the given ID or NAME at the position of the
     character or at the position X, Y with the rotation ROT. If AI is
-    specified that AI type is used instead of the default.
+    specified that AI type is used instead of the default. NAME can be
+    a part of the name, in quotes if it has spaces.
 
 @spawn
     Spawn the max number of enemies in each spawn group in the current

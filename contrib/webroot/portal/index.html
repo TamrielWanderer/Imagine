@@ -1,6 +1,7 @@
 <!doctype html>
 <!--
-Player portal: create an account, sign in, see your characters and demons.
+Player portal: create an account, sign in, see your characters and demons,
+who is online and what two demons fuse into.
 Served by the lobby's web server (WebRoot = contrib/webroot), so it talks to
 the API on the same address. Uses jsSHA from ../accountmanager for the
 challenge login (crypto.subtle is not available on plain-http LAN pages).
@@ -72,6 +73,25 @@ challenge login (crypto.subtle is not available on plain-http LAN pages).
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   .active-tag { color: var(--accent2); font-size: 12px; margin-left: 6px; }
   .empty { color: var(--muted); }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 18px; }
+  .tabs button { margin: 0; background: var(--panel); border: 1px solid var(--line);
+                 color: var(--muted); font-weight: 600; }
+  .tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  select, input[type=number] { width: 100%; padding: 9px 11px; border-radius: 6px;
+           border: 1px solid var(--line); background: var(--panel2); color: var(--text); font-size: 15px; }
+  .fuse { display: grid; grid-template-columns: 1fr 90px; gap: 6px 12px; align-items: end; }
+  .fuse label { margin-top: 6px; }
+  .result { margin-top: 16px; padding: 14px 16px; border-radius: 8px; background: var(--panel2);
+            border-left: 4px solid var(--accent2); }
+  .result.none { border-left-color: var(--line); color: var(--muted); }
+  .result b { font-size: 17px; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+  .dot.up { background: #3fbf6f; } .dot.down { background: #6b7086; }
+  .pill { display: inline-block; padding: 3px 10px; margin: 3px 6px 3px 0; border-radius: 99px;
+          background: var(--panel2); border: 1px solid var(--line); font-size: 14px; }
+  .pill small { color: var(--muted); }
+  ul.recipes { margin: 8px 0 0; padding-left: 20px; }
+  ul.recipes li { margin: 3px 0; }
   .hidden { display: none; }
 </style>
 </head>
@@ -112,11 +132,51 @@ challenge login (crypto.subtle is not available on plain-http LAN pages).
   </section>
 
   <section id="accountView" class="hidden">
-    <div class="card">
-      <h2>Account</h2>
-      <div class="summary" id="summary"></div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="tabChars" class="on">Characters</button>
+      <button data-tab="tabOnline">Who is online</button>
+      <button data-tab="tabFusion">Fusion calculator</button>
+    </nav>
+
+    <div id="tabChars">
+      <div class="card">
+        <h2>Account</h2>
+        <div class="summary" id="summary"></div>
+      </div>
+      <div id="characters"></div>
     </div>
-    <div id="characters"></div>
+
+    <div id="tabOnline" class="hidden">
+      <div id="online"><div class="card empty">Loading...</div></div>
+    </div>
+
+    <div id="tabFusion" class="hidden">
+      <div id="fusionLoading" class="card empty">Loading...</div>
+      <div id="fusionBody" class="hidden">
+        <div class="card">
+          <h2>Fuse two demons</h2>
+          <div class="fuse">
+            <div><label for="fuseA">First demon</label><select id="fuseA"></select></div>
+            <div><label for="fuseLvA">Level</label><input id="fuseLvA" type="number" min="1" max="99"></div>
+            <div><label for="fuseB">Second demon</label><select id="fuseB"></select></div>
+            <div><label for="fuseLvB">Level</label><input id="fuseLvB" type="number" min="1" max="99"></div>
+          </div>
+          <div id="fuseResult" class="result none">Pick two demons.</div>
+          <p class="hint">Normal fusion of two demons, as the server calculates it. Fusion of three demons and
+            mitama fusion are not covered. A fusion can still fail in the game; this shows the intended result.</p>
+        </div>
+        <div class="card">
+          <h2>How do I make...</h2>
+          <label for="fuseTarget">Demon</label><select id="fuseTarget"></select>
+          <div id="fuseRecipes"></div>
+        </div>
+        <div class="card">
+          <h2>What my COMP can make</h2>
+          <div id="fuseCompPick"></div>
+          <div id="fuseComp"></div>
+        </div>
+      </div>
+    </div>
   </section>
 </main>
 
@@ -200,10 +260,292 @@ $("loginForm").addEventListener("submit", async (e) => {
 
 $("logout").addEventListener("click", () => {
   session = null;
+  myChars = [];
+  showTab("tabChars");
   $("accountView").classList.add("hidden"); $("who").classList.add("hidden");
   $("authView").classList.remove("hidden");
 });
-$("refresh").addEventListener("click", () => load().catch(err => alert("Refresh failed: " + err.message)));
+$("refresh").addEventListener("click", () => {
+  const work = currentTab === "tabOnline" ? loadOnline() : load();
+  work.catch(err => alert("Refresh failed: " + err.message));
+});
+
+let currentTab = "tabChars";
+function showTab(id) {
+  currentTab = id;
+  for (const b of $("tabs").children) {
+    b.classList.toggle("on", b.dataset.tab === id);
+    $(b.dataset.tab).classList.toggle("hidden", b.dataset.tab !== id);
+  }
+  const failed = (box) => (err) => {
+    $(box).innerHTML = `<div class="card empty">This could not be loaded (${esc(err.message)}).</div>`;
+    $(box).classList.remove("hidden");
+  };
+  if (id === "tabOnline") loadOnline().catch(failed("online"));
+  if (id === "tabFusion") loadFusion().catch(failed("fusionLoading"));
+}
+$("tabs").addEventListener("click", (e) => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); });
+
+// ---- Who is online ----
+async function loadOnline() {
+  const res = await api("/account/get_online");
+  const worlds = res.worlds || [];
+  if (!worlds.length) {
+    $("online").innerHTML = `<div class="card empty">No world server is connected.</div>`;
+    return;
+  }
+  $("online").innerHTML = worlds.map(w => {
+    const chans = w.channels || [], list = (w.characters || []).slice()
+      .sort((a, b) => (b.level || 0) - (a.level || 0) || a.name.localeCompare(b.name));
+    const chanName = (id) => { const c = chans.find(c => c.id === id); return c ? c.name : ""; };
+    const up = w.active && chans.length > 0;
+    return `<div class="card">
+      <div class="char-head"><h3><span class="dot ${up ? "up" : "down"}"></span>${esc(w.name)}</h3>
+        <span class="lvl">${up ? "Online" : "Offline"} &middot; ${chans.length} channel${chans.length === 1 ? "" : "s"}
+          &middot; ${w.online} player${w.online === 1 ? "" : "s"} in the game</span></div>
+      ${!res.names ? "" : list.length ? list.map(c => `<span class="pill">${esc(c.name)}
+          <small>${c.level ? "Lv " + c.level : ""}${chans.length > 1 && chanName(c.channel) ? " &middot; " + esc(chanName(c.channel)) : ""}</small></span>`).join("")
+        : `<p class="empty">Nobody is in the game right now.</p>`}
+      </div>`;
+  }).join("") + `<p class="hint">Updated ${esc(new Date().toLocaleTimeString())}. Use Refresh for the current list.</p>`;
+}
+
+// ---- Fusion calculator ----
+const RACES = {1:"Seraphim",2:"Entity",3:"Demon God",4:"Vile",5:"Avian",6:"Goddess",7:"Heavenly God",8:"Raptor",
+  9:"Divine",10:"Evil Demon",11:"Wild Bird",12:"Yoma",13:"Earth Element",14:"God Spirit",15:"Other",51:"Reaper",
+  52:"Holy Beast",53:"Beast",54:"Fairy",55:"Elemental",56:"Majin",57:"Mitama",58:"Demigod",59:"Wilder",
+  60:"Dragon King",61:"Nocturne",62:"Godly Beast",63:"Innocent",64:"Human",101:"Foul",102:"Brute",103:"Haunt",
+  104:"Dragon",105:"Fallen Angel",106:"Femme",107:"Nation Ruler",108:"Earth Mother",109:"Evil Dragon",
+  110:"Guardian",111:"Destroyer",112:"Tyrant",113:"Gaian"};
+const RACE_ELEMENTAL = 55, RACE_MITAMA = 57;
+const raceName = (id) => RACES[id] || "Race " + id;
+
+let F = null;          // fusion data from the server
+let myChars = [];      // characters of the account (for the COMP lists)
+
+async function loadFusion() {
+  if (!F) {
+    const d = await api("/account/get_fusion_data");
+    if (!d.demons || !d.races) throw new Error("no fusion data");
+    d.byId = new Map(d.demons.map(x => [x.id, x]));
+    d.raceIdx = new Map(d.races.map((r, i) => [r, i]));
+    F = d;
+  }
+  $("fusionLoading").classList.add("hidden");
+  $("fusionBody").classList.remove("hidden");
+  fillFusionLists();
+}
+
+const demonName = (id) => { const d = F.byId.get(id); return d ? d.name : "Demon " + id; };
+const rangeOf = (race) => F.ranges[race] || [];
+
+// The same rules as FusionManager::GetResultDemon on the channel server.
+function pickRange(race, adjusted) {
+  let res = 0;
+  for (const [lv, id] of rangeOf(race)) { res = id; if (lv >= adjusted) break; }
+  return res;
+}
+function rankUpDown(race, type, up) {
+  const r = rangeOf(race), i = r.findIndex(e => e[1] === type);
+  if (i < 0) return type;
+  if (up) return i + 1 < r.length ? r[i + 1][1] : type;
+  return i > 0 ? r[i - 1][1] : type;
+}
+function specialMatch(x, src, variant) {
+  if (!variant) return x.id === src;
+  const s = F.byId.get(src);
+  return (x.base || x.id) === (s ? (s.base || s.id) : src);
+}
+// a, b: { id, race, base, level }. Returns { id, how } or { none: reason }.
+function fuse(a, b) {
+  for (const s of F.specials) {
+    if ((specialMatch(a, s.a, s.va) && specialMatch(b, s.b, s.vb)) ||
+        (specialMatch(b, s.a, s.va) && specialMatch(a, s.b, s.vb)))
+      return { id: s.result, how: "Special fusion" + (s.plugin ? " (needs its fusion plug-in)" : "") };
+  }
+  const baseA = a.base || a.id, baseB = b.base || b.id;
+  if (a.race === RACE_MITAMA || b.race === RACE_MITAMA) {
+    if (a.race === b.race) return { none: "Two mitamas cannot be fused." };
+    return { none: "Mitama fusion turns the other demon into its mitama form. It depends on that demon's reunion ranks, so it is not calculated here." };
+  }
+  if (a.race === RACE_ELEMENTAL || b.race === RACE_ELEMENTAL) {
+    if (a.race === b.race) {
+      const i = F.elementals.indexOf(baseA), j = F.elementals.indexOf(baseB);
+      const m = i < 0 || j < 0 ? -1 : F.elemental_mitama[i][j];
+      return m < 0 ? { none: "These two elementals cannot be fused." } : { id: F.mitamas[m], how: "Two elementals" };
+    }
+    const [el, other, otherBase] = a.race === RACE_ELEMENTAL ? [baseA, b, baseB] : [baseB, a, baseA];
+    const ri = F.raceIdx.get(other.race), ei = F.elementals.indexOf(el);
+    const adj = ri === undefined || ei < 0 ? 0 : F.elemental_adjust[ri][ei];
+    if (!adj) return { none: `${demonName(el)} cannot be fused with the ${raceName(other.race)} race.` };
+    const id = rankUpDown(other.race, otherBase, adj === 1);
+    return { id, how: id === otherBase ? `Already the ${adj === 1 ? "highest" : "lowest"} of its race, so it stays the same`
+                                       : `One rank ${adj === 1 ? "up" : "down"} in the ${raceName(other.race)} race` };
+  }
+  const i = F.raceIdx.get(a.race), j = F.raceIdx.get(b.race);
+  if (i === undefined || j === undefined)
+    return { none: `The ${raceName(i === undefined ? a.race : b.race)} race cannot be used in normal fusion.` };
+  const rr = F.race_map[i][j];
+  if (!rr) return { none: `${raceName(a.race)} and ${raceName(b.race)} cannot be fused.` };
+  if (a.race === b.race) return { id: F.elementals[rr - 1], how: "Two demons of the same race" };
+  const adjusted = Math.floor((a.level + b.level) / 2) + 1;
+  const id = pickRange(rr, adjusted);
+  return id ? { id, how: `${raceName(rr)} race, fusion level ${adjusted}` }
+            : { none: `The ${raceName(rr)} race has no demon to fuse into.` };
+}
+
+function compDemons(ch) {
+  return ((ch && ch.demons) || []).filter(d => d.type && d.race)
+    .map(d => ({ id: d.type, race: d.race, base: d.base || d.type, level: d.level || 1, name: d.name, comp: true }));
+}
+
+let fuseOptions = [];   // demons behind the options of the two selectors
+function fillFusionLists() {
+  const groups = [];
+  for (const ch of myChars) {
+    const list = compDemons(ch).sort((a, b) => b.level - a.level);
+    if (list.length) groups.push([ch.name + "'s COMP", list.map(d => [d, `${d.name} (Lv ${d.level})`])]);
+  }
+  const byRace = new Map();
+  for (const d of F.demons) {
+    if (!byRace.has(d.race)) byRace.set(d.race, []);
+    byRace.get(d.race).push(d);
+  }
+  const raceGroups = [...byRace.entries()].sort((x, y) => raceName(x[0]).localeCompare(raceName(y[0])));
+  for (const [race, list] of raceGroups) {
+    list.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+    groups.push([raceName(race), list.map(d => [d, `${d.name} (base Lv ${d.level})`])]);
+  }
+  fuseOptions = [];
+  const html = groups.map(([label, list]) => `<optgroup label="${esc(label)}">` + list.map(([d, text]) => {
+    fuseOptions.push(d);
+    return `<option value="${fuseOptions.length - 1}">${esc(text)}</option>`;
+  }).join("") + "</optgroup>").join("");
+  for (const [sel, lv] of [["fuseA", "fuseLvA"], ["fuseB", "fuseLvB"]]) {
+    const keep = $(sel).value;
+    $(sel).innerHTML = `<option value="">Choose a demon</option>` + html;
+    if (keep && fuseOptions[keep]) $(sel).value = keep; else $(lv).value = "";
+  }
+
+  // Targets: every demon a fusion can result in
+  const targets = new Map();
+  for (const race of F.races) for (const [, id] of rangeOf(race)) targets.set(id, F.byId.get(id));
+  for (const id of [...F.elementals, ...F.mitamas]) targets.set(id, F.byId.get(id));
+  for (const s of F.specials) targets.set(s.result, F.byId.get(s.result));
+  const tRaces = new Map();
+  for (const d of targets.values()) {
+    if (!d) continue;
+    if (!tRaces.has(d.race)) tRaces.set(d.race, []);
+    tRaces.get(d.race).push(d);
+  }
+  const keepT = $("fuseTarget").value;
+  $("fuseTarget").innerHTML = `<option value="">Choose a demon</option>` +
+    [...tRaces.entries()].sort((x, y) => raceName(x[0]).localeCompare(raceName(y[0]))).map(([race, list]) =>
+      `<optgroup label="${esc(raceName(race))}">` + list.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name))
+        .map(d => `<option value="${d.id}">${esc(d.name)} (Lv ${d.level})</option>`).join("") + "</optgroup>").join("");
+  if (keepT) $("fuseTarget").value = keepT;
+
+  const withComp = myChars.filter(ch => compDemons(ch).length >= 2);
+  $("fuseCompPick").innerHTML = withComp.length > 1
+    ? `<label for="fuseChar">Character</label><select id="fuseChar">` +
+      withComp.map(ch => `<option>${esc(ch.name)}</option>`).join("") + `</select>` : "";
+  if ($("fuseChar")) $("fuseChar").addEventListener("change", renderComp);
+  renderFuse(); renderRecipes(); renderComp();
+}
+
+function describe(id) {
+  const d = F.byId.get(id);
+  return d ? `<b>${esc(d.name)}</b> &middot; ${esc(raceName(d.race))} &middot; base level ${d.level}` : `<b>Demon ${id}</b>`;
+}
+
+function picked(sel, lv) {
+  const d = fuseOptions[$(sel).value];
+  if (!d) return null;
+  const level = Math.max(1, Math.min(99, parseInt($(lv).value, 10) || d.level));
+  return { id: d.id, race: d.race, base: d.base || d.id, level };
+}
+function renderFuse() {
+  const a = picked("fuseA", "fuseLvA"), b = picked("fuseB", "fuseLvB"), box = $("fuseResult");
+  if (!a || !b) { box.className = "result none"; box.textContent = "Pick two demons."; return; }
+  const r = fuse(a, b);
+  if (r.none) { box.className = "result none"; box.textContent = r.none; return; }
+  box.className = "result";
+  box.innerHTML = `${describe(r.id)}<div class="hint">${esc(r.how)}</div>`;
+}
+for (const [sel, lv] of [["fuseA", "fuseLvA"], ["fuseB", "fuseLvB"]]) {
+  $(sel).addEventListener("change", () => { const d = fuseOptions[$(sel).value]; $(lv).value = d ? d.level : ""; renderFuse(); });
+  $(lv).addEventListener("input", renderFuse);
+}
+
+function renderRecipes() {
+  const box = $("fuseRecipes"), t = F.byId.get(Number($("fuseTarget").value));
+  if (!t) { box.innerHTML = ""; return; }
+  const out = [];
+  for (const s of F.specials) if (s.result === t.id)
+    out.push(`<b>${esc(demonName(s.a))}</b> + <b>${esc(demonName(s.b))}</b> (special fusion${s.plugin ? ", needs its fusion plug-in" : ""})`);
+
+  const e = F.elementals.indexOf(t.id), m = F.mitamas.indexOf(t.id);
+  if (e >= 0) {
+    const same = F.races.filter((r, i) => F.race_map[i][i] === e + 1).map(raceName);
+    if (same.length) out.push(`Any two demons of the same race, for these races: ${esc(same.join(", "))}`);
+  }
+  if (m >= 0) {
+    for (let i = 0; i < 4; i++) for (let j = i; j < 4; j++)
+      if (F.elemental_mitama[i][j] === m || F.elemental_mitama[j][i] === m)
+        out.push(`<b>${esc(demonName(F.elementals[i]))}</b> + <b>${esc(demonName(F.elementals[j]))}</b>`);
+  }
+
+  const range = rangeOf(t.race), k = range.findIndex(en => en[1] === t.id);
+  if (k >= 0) {
+    // Fusion level L = floor(sum of both levels / 2) + 1 picks the first demon with base level >= L
+    const first = range.findIndex(en => en[0] === range[k][0]);
+    const min = k === 0 ? 2 : 2 * range[k - 1][0];
+    const max = k === range.length - 1 ? 198 : 2 * range[k][0] - 1;
+    if (first === k || k === range.length - 1) {
+      const lo = Math.max(2, first === k ? min : 2 * range[k][0]);
+      if (lo <= max) {
+        const pairs = new Set();
+        F.races.forEach((r1, i) => F.races.forEach((r2, j) => {
+          if (i !== j && F.race_map[i][j] === t.race) pairs.add([raceName(r1), raceName(r2)].sort().join(" + "));
+        }));
+        const levels = max >= 198 ? `${lo} or more` : lo === max ? `${lo}` : `${lo} to ${max}`;
+        if (pairs.size) out.push(`Two demons whose levels add up to <b>${levels}</b>, of these races:<ul class="recipes">` +
+          [...pairs].sort().map(p => `<li>${esc(p)}</li>`).join("") + "</ul>");
+      }
+    }
+    const ri = F.raceIdx.get(t.race);
+    if (ri !== undefined) F.elementals.forEach((el, ei) => {
+      const adj = F.elemental_adjust[ri][ei];
+      if (adj === 1 && k > 0) out.push(`<b>${esc(demonName(range[k - 1][1]))}</b> + <b>${esc(demonName(el))}</b> (one rank up)`);
+      if (adj === -1 && k < range.length - 1) out.push(`<b>${esc(demonName(range[k + 1][1]))}</b> + <b>${esc(demonName(el))}</b> (one rank down)`);
+    });
+  }
+  box.innerHTML = out.length ? `<ul class="recipes">${out.map(x => `<li>${x}</li>`).join("")}</ul>`
+    : `<p class="empty">No fusion of two demons results in ${esc(t.name)}.</p>`;
+}
+$("fuseTarget").addEventListener("change", renderRecipes);
+
+function renderComp() {
+  const box = $("fuseComp");
+  const withComp = myChars.filter(ch => compDemons(ch).length >= 2);
+  const ch = $("fuseChar") ? withComp.find(c => c.name === $("fuseChar").value) : withComp[0];
+  if (!ch) { box.innerHTML = `<p class="empty">A character needs at least two demons in the COMP.</p>`; return; }
+  const list = compDemons(ch), rows = [];
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+    const r = fuse(list[i], list[j]);
+    if (r.none) continue;
+    const d = F.byId.get(r.id);
+    rows.push({ a: list[i], b: list[j], d, id: r.id, how: r.how });
+  }
+  if (!rows.length) { box.innerHTML = `<p class="empty">No pair of demons in this COMP can be fused.</p>`; return; }
+  rows.sort((x, y) => ((y.d ? y.d.level : 0) - (x.d ? x.d.level : 0)) || demonName(x.id).localeCompare(demonName(y.id)));
+  box.innerHTML = `<div style="overflow-x:auto"><table><thead><tr><th>First demon</th><th>Second demon</th>
+    <th>Result</th><th>Race</th><th class="num">Base Lv</th></tr></thead><tbody>` +
+    rows.map(r => `<tr><td>${esc(r.a.name)} <span class="lvl">Lv ${r.a.level}</span></td>
+      <td>${esc(r.b.name)} <span class="lvl">Lv ${r.b.level}</span></td><td>${esc(demonName(r.id))}</td>
+      <td>${r.d ? esc(raceName(r.d.race)) : ""}</td><td class="num">${r.d ? r.d.level : ""}</td></tr>`).join("") +
+    `</tbody></table></div><p class="hint">Uses the current level of each demon. Refresh after playing to update it.</p>`;
+}
 
 async function load() {
   const details = await api("/account/get_details");
@@ -217,7 +559,10 @@ async function load() {
     ["Username", details.username], ["Email", details.email], ["Characters", details.character_count],
     ["Character tickets", details.ticket_count], ["CP", details.cp], ["Last login", last]
   ].map(([k, v]) => `<div>${esc(k)}: <b>${esc(v)}</b></div>`).join("");
-  renderCharacters(chars.characters || []);
+  myChars = chars.characters || [];
+  renderCharacters(myChars);
+  if (F) fillFusionLists();
+  if (currentTab === "tabOnline") await loadOnline();
 }
 
 function meter(cur, max, color) {

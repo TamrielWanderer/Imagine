@@ -47,19 +47,26 @@
 // object Includes
 #include <AccountWorldData.h>
 #include <Character.h>
-#include <RegisteredWorld.h>
-#include <MiNPCBasicData.h>
-#include <MiDevilData.h>
-#include <EntityStats.h>
-#include <DemonBox.h>
-#include <Demon.h>
-#include <Clan.h>
 #include <CharacterLogin.h>
 #include <CharacterProgress.h>
+#include <Clan.h>
+#include <Demon.h>
+#include <DemonBox.h>
+#include <EntityStats.h>
+#include <FusionTables.h>
+#include <LobbyConfig.h>
+#include <MiDCategoryData.h>
+#include <MiDevilData.h>
+#include <MiGrowthData.h>
+#include <MiNPCBasicData.h>
 #include <MiShopProductData.h>
+#include <MiTriUnionSpecialData.h>
+#include <MiUnionData.h>
 #include <PostItem.h>
 #include <Promo.h>
 #include <PromoExchange.h>
+#include <RegisteredChannel.h>
+#include <RegisteredWorld.h>
 #include <WebGameSession.h>
 
 // lobby Includes
@@ -94,6 +101,8 @@ ApiHandler::ApiHandler(const std::shared_ptr<objects::LobbyConfig>& config,
   mParsers["/account/client_login"] = &ApiHandler::Account_ClientLogin;
   mParsers["/account/register"] = &ApiHandler::Account_Register;
   mParsers["/account/get_characters"] = &ApiHandler::Account_GetCharacters;
+  mParsers["/account/get_online"] = &ApiHandler::Account_GetOnline;
+  mParsers["/account/get_fusion_data"] = &ApiHandler::Account_GetFusionData;
   mParsers["/admin/get_accounts"] = &ApiHandler::Admin_GetAccounts;
   mParsers["/admin/get_account"] = &ApiHandler::Admin_GetAccount;
   mParsers["/admin/delete_account"] = &ApiHandler::Admin_DeleteAccount;
@@ -118,6 +127,12 @@ ApiHandler::ApiHandler(const std::shared_ptr<objects::LobbyConfig>& config,
 
   // Demon names for the player portal's character page
   mDefinitionManager->LoadData<objects::MiDevilData>(server->GetDataStore());
+
+  // Special fusions for the player portal's fusion calculator
+  mDefinitionManager->LoadData<objects::MiTriUnionSpecialData>(
+      server->GetDataStore());
+
+  BuildFusionData();
 
   auto serverDataManager = new libhack::ServerDataManager;
   bool scriptsLoaded = false;
@@ -361,6 +376,9 @@ bool ApiHandler::Account_GetCharacters(
                           : libcomp::String("Demon %1")
                                 .Arg(demon->GetType())
                                 .ToUtf8();
+          d["type"] = (int)demon->GetType();
+          d["race"] = def ? (int)def->GetCategory()->GetRace() : 0;
+          d["base"] = def ? (int)def->GetUnionData()->GetBaseDemonID() : 0;
           d["slot"] = (int)demon->GetBoxSlot();
           d["familiarity"] = (int)demon->GetFamiliarity();
           d["active"] = active.GetUUID() == demon->GetUUID();
@@ -1019,6 +1037,216 @@ bool ApiHandler::Admin_MessageWorld(
   worldConnection->SendPacket(relay);
 
   response["error"] = "Success";
+
+  return true;
+}
+
+bool ApiHandler::Account_GetOnline(const JsonBox::Object& request,
+                                   JsonBox::Object& response,
+                                   const std::shared_ptr<ApiSession>& session) {
+  (void)request;
+  (void)session;
+
+  auto config =
+      std::dynamic_pointer_cast<objects::LobbyConfig>(mServer->GetConfig());
+  bool showNames = !config || config->GetPortalOnlineNames();
+
+  JsonBox::Array worlds;
+
+  size_t total = 0;
+  for (auto world : mServer->GetWorlds()) {
+    auto registered = world->GetRegisteredWorld();
+    if (!registered) {
+      continue;
+    }
+
+    bool active =
+        registered->GetStatus() == objects::RegisteredWorld::Status_t::ACTIVE;
+
+    JsonBox::Object w;
+    w["name"] = registered->GetName().ToUtf8();
+    w["active"] = active;
+
+    JsonBox::Array channels;
+    for (auto channel : world->GetChannels()) {
+      JsonBox::Object ch;
+      ch["id"] = (int)channel->GetID();
+      ch["name"] = channel->GetName().ToUtf8();
+      channels.push_back(ch);
+    }
+    w["channels"] = channels;
+
+    auto worldDB = world->GetWorldDatabase();
+
+    JsonBox::Array characters;
+    size_t count = 0;
+    for (auto username :
+         mAccountManager->GetUsersInWorld((int8_t)registered->GetID())) {
+      count++;
+
+      if (!showNames || !worldDB) {
+        continue;
+      }
+
+      auto login = mAccountManager->GetUserLogin(username);
+      auto cLogin = login ? login->GetCharacterLogin() : nullptr;
+      auto character = cLogin ? cLogin->GetCharacter().Get(worldDB) : nullptr;
+      if (!character) {
+        continue;
+      }
+
+      JsonBox::Object c;
+      c["name"] = character->GetName().ToUtf8();
+      c["channel"] = (int)cLogin->GetChannelID();
+
+      auto stats = character->GetCoreStats().Get(worldDB, true);
+      if (stats) {
+        c["level"] = (int)stats->GetLevel();
+      }
+
+      characters.push_back(c);
+    }
+
+    w["online"] = (int)count;
+    w["characters"] = characters;
+    worlds.push_back(w);
+
+    total += count;
+  }
+
+  response["worlds"] = worlds;
+  response["total"] = (int)total;
+  response["names"] = showNames;
+
+  return true;
+}
+
+void ApiHandler::BuildFusionData() {
+  const size_t RACE_COUNT = 34;
+
+  const uint32_t elementals[4] = {
+      SVR_CONST.ELEMENTAL_1_FLAEMIS, SVR_CONST.ELEMENTAL_2_AQUANS,
+      SVR_CONST.ELEMENTAL_3_AEROS, SVR_CONST.ELEMENTAL_4_ERTHYS};
+  const uint32_t mitamas[4] = {
+      SVR_CONST.MITAMA_1_ARAMITAMA, SVR_CONST.MITAMA_2_NIGIMITAMA,
+      SVR_CONST.MITAMA_3_KUSHIMITAMA, SVR_CONST.MITAMA_4_SAKIMITAMA};
+
+  // Every demon the calculator can show: the demons of the fusion ranges,
+  // elementals, mitamas and the sources and results of special fusions
+  std::set<uint32_t> demonIDs;
+
+  // Race order of the table, the table itself (result race, or elemental
+  // number when both races are the same) and the fusion range of each race
+  JsonBox::Array races, raceMap, elementalAdjust;
+  JsonBox::Object ranges;
+  for (size_t i = 0; i < RACE_COUNT; i++) {
+    uint8_t raceID = FUSION_RACE_MAP[0][i];
+    races.push_back((int)raceID);
+
+    JsonBox::Array row, adjust;
+    for (size_t k = 0; k < RACE_COUNT; k++) {
+      row.push_back((int)FUSION_RACE_MAP[i + 1][k]);
+    }
+    raceMap.push_back(row);
+
+    for (size_t k = 0; k < 4; k++) {
+      adjust.push_back((int)FUSION_ELEMENTAL_ADJUST[i][k]);
+    }
+    elementalAdjust.push_back(adjust);
+
+    JsonBox::Array range;
+    for (auto& pair : mDefinitionManager->GetFusionRanges(raceID)) {
+      JsonBox::Array entry;
+      entry.push_back((int)pair.first);
+      entry.push_back((int)pair.second);
+      range.push_back(entry);
+
+      demonIDs.insert(pair.second);
+    }
+    ranges[std::to_string((int)raceID)] = range;
+  }
+
+  JsonBox::Array elementalMitama, elementalIDs, mitamaIDs;
+  for (size_t i = 0; i < 4; i++) {
+    JsonBox::Array row;
+    for (size_t k = 0; k < 4; k++) {
+      row.push_back((int)FUSION_ELEMENTAL_MITAMA[i][k]);
+    }
+    elementalMitama.push_back(row);
+
+    elementalIDs.push_back((int)elementals[i]);
+    mitamaIDs.push_back((int)mitamas[i]);
+
+    demonIDs.insert(elementals[i]);
+    demonIDs.insert(mitamas[i]);
+  }
+
+  // Special fusions of two demons (the ones of three are left out)
+  JsonBox::Array specials;
+  for (auto special : mDefinitionManager->GetAllTriUnionSpecialData()) {
+    if (special->GetSourceID3() || !special->GetSourceID1() ||
+        !special->GetSourceID2() || !special->GetResultID()) {
+      continue;
+    }
+
+    JsonBox::Object s;
+    s["a"] = (int)special->GetSourceID1();
+    s["b"] = (int)special->GetSourceID2();
+    s["va"] = special->GetVariant1Allowed() == 1;
+    s["vb"] = special->GetVariant2Allowed() == 1;
+    s["result"] = (int)special->GetResultID();
+    s["plugin"] = (int)special->GetPluginID();
+    specials.push_back(s);
+
+    demonIDs.insert(special->GetSourceID1());
+    demonIDs.insert(special->GetSourceID2());
+    demonIDs.insert(special->GetResultID());
+  }
+
+  JsonBox::Array demons;
+  for (uint32_t id : demonIDs) {
+    auto def = id ? mDefinitionManager->GetDevilData(id) : nullptr;
+    if (!def) {
+      continue;
+    }
+
+    JsonBox::Object d;
+    d["id"] = (int)id;
+    d["name"] = def->GetBasic()->GetName().ToUtf8();
+    d["race"] = (int)def->GetCategory()->GetRace();
+    d["level"] = (int)def->GetGrowth()->GetBaseLevel();
+    d["base"] = (int)def->GetUnionData()->GetBaseDemonID();
+    d["lnc"] = (int)def->GetBasic()->GetLNC();
+    demons.push_back(d);
+  }
+
+  mFusionData["races"] = races;
+  mFusionData["race_map"] = raceMap;
+  mFusionData["elemental_adjust"] = elementalAdjust;
+  mFusionData["elemental_mitama"] = elementalMitama;
+  mFusionData["elementals"] = elementalIDs;
+  mFusionData["mitamas"] = mitamaIDs;
+  mFusionData["ranges"] = ranges;
+  mFusionData["specials"] = specials;
+  mFusionData["demons"] = demons;
+
+  LogWebAPIDebug([&]() {
+    return libcomp::String(
+               "Fusion calculator data: %1 demon(s), %2 special fusion(s)\n")
+        .Arg(demons.size())
+        .Arg(specials.size());
+  });
+}
+
+bool ApiHandler::Account_GetFusionData(
+    const JsonBox::Object& request, JsonBox::Object& response,
+    const std::shared_ptr<ApiSession>& session) {
+  (void)request;
+  (void)session;
+
+  for (auto& pair : mFusionData) {
+    response[pair.first] = pair.second;
+  }
 
   return true;
 }

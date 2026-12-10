@@ -754,6 +754,31 @@ class ChatManager {
       const std::shared_ptr<channel::ChannelClientConnection>& client,
       const std::list<libcomp::String>& args);
 
+  /**
+   * GM command to search items or demons by a part of their name.
+   * @param client Pointer to the client that sent the command
+   * @param args List of arguments for the command
+   * @return true if the command was handled properly, else false
+   */
+  bool GMCommand_Search(
+      const std::shared_ptr<channel::ChannelClientConnection>& client,
+      const std::list<libcomp::String>& args);
+
+  /**
+   * Find the ID of an item or demon from a name a GM typed. An exact name
+   * is used first. Otherwise the name is matched ignoring case, then as a
+   * part of a name. If nothing or more than one name matches, the client
+   * is told (with the matching names) and nothing is returned.
+   * @param client Pointer to the client that sent the command
+   * @param item true to look up an item, false for a demon
+   * @param name Name or part of a name
+   * @param outID Output variable for the ID found
+   * @return true if exactly one definition was found
+   */
+  bool ResolveName(
+      const std::shared_ptr<channel::ChannelClientConnection>& client,
+      bool item, const libcomp::String& name, uint32_t& outID);
+
   /** QoL: list the player QoL commands */
   bool GMCommand_QoLHelp(
       const std::shared_ptr<channel::ChannelClientConnection>& client,

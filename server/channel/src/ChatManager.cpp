@@ -139,6 +139,7 @@ ChatManager::ChatManager(const std::weak_ptr<ChannelServer>& server)
   mGMands["resolve"] = &ChatManager::GMCommand_Resolve;
   mGMands["reunion"] = &ChatManager::GMCommand_Reunion;
   mGMands["scrap"] = &ChatManager::GMCommand_Scrap;
+  mGMands["search"] = &ChatManager::GMCommand_Search;
   mGMands["qol"] = &ChatManager::GMCommand_QoLHelp;
   mGMands["clock"] = &ChatManager::GMCommand_Clock;
   mGMands["boon"] = &ChatManager::GMCommand_Boon;
@@ -543,6 +544,128 @@ bool ChatManager::GMCommand_Boon(
   int32_t choice = 0;
   GetIntegerArg<int32_t>(choice, argsCopy);
   StephensClock::Command(mServer.lock(), client, true, choice);
+  return true;
+}
+
+bool ChatManager::ResolveName(
+    const std::shared_ptr<channel::ChannelClientConnection>& client, bool item,
+    const libcomp::String& name, uint32_t& outID) {
+  auto definitionManager = mServer.lock()->GetDefinitionManager();
+
+  // The exact name always wins
+  if (item) {
+    auto itemData = definitionManager->GetItemData(name);
+    if (itemData) {
+      outID = itemData->GetCommon()->GetID();
+      return true;
+    }
+  } else {
+    auto devilData = definitionManager->GetDevilData(name);
+    if (devilData) {
+      outID = devilData->GetBasic()->GetID();
+      return true;
+    }
+  }
+
+  const size_t MAX_LISTED = 8;
+
+  auto found = item ? definitionManager->FindItemsByName(name, MAX_LISTED + 1)
+                    : definitionManager->FindDevilsByName(name, MAX_LISTED + 1);
+  const char* kind = item ? "item" : "demon";
+
+  if (found.size() == 1) {
+    outID = found.front().first;
+    SendChatMessage(client, ChatType_t::CHAT_SELF,
+                    libcomp::String("Using %1 %2: %3")
+                        .Arg(kind)
+                        .Arg(outID)
+                        .Arg(found.front().second));
+    return true;
+  }
+
+  if (found.empty()) {
+    SendChatMessage(
+        client, ChatType_t::CHAT_SELF,
+        libcomp::String("No %1 has '%2' in its name.").Arg(kind).Arg(name));
+    return false;
+  }
+
+  SendChatMessage(
+      client, ChatType_t::CHAT_SELF,
+      libcomp::String("More than one %1 matches '%2'. Use the ID or a "
+                      "longer name:")
+          .Arg(kind)
+          .Arg(name));
+
+  size_t listed = 0;
+  for (auto& pair : found) {
+    if (listed++ == MAX_LISTED) {
+      SendChatMessage(client, ChatType_t::CHAT_SELF,
+                      libcomp::String("... and more. Try @search %1 %2")
+                          .Arg(kind)
+                          .Arg(name));
+      break;
+    }
+
+    SendChatMessage(client, ChatType_t::CHAT_SELF,
+                    libcomp::String("%1  %2").Arg(pair.first).Arg(pair.second));
+  }
+
+  return false;
+}
+
+bool ChatManager::GMCommand_Search(
+    const std::shared_ptr<channel::ChannelClientConnection>& client,
+    const std::list<libcomp::String>& args) {
+  if (!HaveUserLevel(client, SVR_CONST.GM_CMD_LVL_HELP)) {
+    return true;
+  }
+
+  std::list<libcomp::String> argsCopy = args;
+
+  libcomp::String kind;
+  if (!GetStringArg(kind, argsCopy) ||
+      (kind.ToLower() != "item" && kind.ToLower() != "demon") ||
+      argsCopy.empty()) {
+    return SendChatMessage(client, ChatType_t::CHAT_SELF,
+                           "Usage: @search item|demon TEXT");
+  }
+
+  bool item = kind.ToLower() == "item";
+
+  // The rest of the line is the text to look for
+  libcomp::String text;
+  libcomp::String word;
+  while (GetStringArg(word, argsCopy)) {
+    text += (text.IsEmpty() ? "" : " ") + word;
+  }
+
+  const size_t MAX_LISTED = 15;
+
+  auto definitionManager = mServer.lock()->GetDefinitionManager();
+  auto found = item ? definitionManager->FindItemsByName(text, MAX_LISTED + 1)
+                    : definitionManager->FindDevilsByName(text, MAX_LISTED + 1);
+  if (found.empty()) {
+    return SendChatMessage(client, ChatType_t::CHAT_SELF,
+                           libcomp::String("No %1 has '%2' in its name.")
+                               .Arg(item ? "item" : "demon")
+                               .Arg(text));
+  }
+
+  size_t listed = 0;
+  for (auto& pair : found) {
+    if (listed++ == MAX_LISTED) {
+      SendChatMessage(client, ChatType_t::CHAT_SELF,
+                      libcomp::String("Only the first %1 are shown. Use a "
+                                      "longer text to narrow it down.")
+                          .Arg(MAX_LISTED));
+      break;
+    }
+
+    SendChatMessage(client, ChatType_t::CHAT_SELF,
+                    libcomp::String("%1  %2").Arg(pair.first).Arg(pair.second));
+  }
+
   return true;
 }
 
@@ -1052,13 +1175,9 @@ bool ChatManager::GMCommand_Contract(
       return false;
     }
 
-    auto devilData = definitionManager->GetDevilData(name);
-    if (devilData == nullptr) {
-      return SendChatMessage(
-          client, ChatType_t::CHAT_SELF,
-          libcomp::String("Invalid demon name: %1").Arg(name));
+    if (!ResolveName(client, false, name, demonID)) {
+      return true;
     }
-    demonID = devilData->GetBasic()->GetID();
   }
 
   auto devilData = definitionManager->GetDevilData(demonID);
@@ -1632,13 +1751,9 @@ bool ChatManager::GMCommand_Enemy(
       return false;
     }
 
-    auto devilData = definitionManager->GetDevilData(name);
-
-    if (devilData == nullptr) {
-      return false;
+    if (!ResolveName(client, false, name, demonID)) {
+      return true;
     }
-
-    demonID = devilData->GetBasic()->GetID();
   }
 
   cState->RefreshCurrentPosition(ChannelServer::GetServerTime());
@@ -2175,6 +2290,8 @@ bool ChatManager::GMCommand_Help(
        {
            "@contract ID|NAME",
            "Adds demon given by it's ID or NAME to your COMP.",
+           "NAME can be a part of the name in any case, in quotes",
+           "if it has spaces. @search demon TEXT lists the IDs.",
        }},
       {"counter",
        {"@counter ID [NAME] [VALUE]",
@@ -2229,7 +2346,8 @@ bool ChatManager::GMCommand_Help(
         "Spawns the enemy with the given ID or NAME at the",
         "position of the character or at the position X, Y",
         "with the rotation ROT. If AI is specified that AI",
-        "type is used instead of the default."}},
+        "type is used instead of the default. NAME can be a part",
+        "of the name in any case, in quotes if it has spaces."}},
       {"event",
        {"@event [ID [PARAMS]]",
         "Starts an event specified by ID or returns the current",
@@ -2293,7 +2411,12 @@ bool ChatManager::GMCommand_Help(
        {"@item ID|NAME [QTY]",
         "Adds the item given by the ID or NAME in the specified",
         "quantity to the player's inventory. The NAME may be",
-        "'macca' or 'mag' instead."}},
+        "'macca' or 'mag' instead. NAME can be a part of the name",
+        "in any case. @search item TEXT lists the IDs."}},
+      {"search",
+       {"@search item|demon TEXT...",
+        "Lists the items or demons with TEXT in their name and",
+        "their IDs (the first 15). Case does not matter."}},
       {"kick",
        {"@kick NAME [1/2/3]",
         "Kicks the character with the given NAME from the server.",
@@ -2625,7 +2748,6 @@ bool ChatManager::GMCommand_Item(
   std::list<libcomp::String> argsCopy = args;
 
   auto server = mServer.lock();
-  auto definitionManager = server->GetDefinitionManager();
 
   uint32_t itemID;
 
@@ -2640,11 +2762,22 @@ bool ChatManager::GMCommand_Item(
     } else if (name.ToLower() == "mag") {
       itemID = SVR_CONST.ITEM_MAGNETITE;
     } else {
-      auto itemData = definitionManager->GetItemData(name);
-      if (itemData == nullptr) {
-        return false;
+      // Use every word up to the quantity, so that a name with spaces
+      // doesn't need quotes
+      while (!argsCopy.empty()) {
+        uint32_t ignored;
+        std::list<libcomp::String> peek = {argsCopy.front()};
+        if (GetIntegerArg<uint32_t>(ignored, peek)) {
+          break;
+        }
+
+        name += " " + argsCopy.front();
+        argsCopy.pop_front();
       }
-      itemID = itemData->GetCommon()->GetID();
+
+      if (!ResolveName(client, true, name, itemID)) {
+        return true;
+      }
     }
   }
 

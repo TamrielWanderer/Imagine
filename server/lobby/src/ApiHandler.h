@@ -120,6 +120,12 @@ class ApiHandler : public CivetHandler {
   bool Account_Register(const JsonBox::Object& request,
                         JsonBox::Object& response,
                         const std::shared_ptr<ApiSession>& session);
+  bool Account_GetOnline(const JsonBox::Object& request,
+                         JsonBox::Object& response,
+                         const std::shared_ptr<ApiSession>& session);
+  bool Account_GetFusionData(const JsonBox::Object& request,
+                             JsonBox::Object& response,
+                             const std::shared_ptr<ApiSession>& session);
 
   bool Admin_GetAccounts(const JsonBox::Object& request,
                          JsonBox::Object& response,
@@ -219,6 +225,13 @@ class ApiHandler : public CivetHandler {
 
   AccountManager* mAccountManager;
   libhack::DefinitionManager* mDefinitionManager;
+
+  /// Builds the data of the player portal's fusion calculator from the
+  /// binary definitions (done once, the data never changes while running).
+  void BuildFusionData();
+
+  /// Data of the player portal's fusion calculator
+  JsonBox::Object mFusionData;
 
   std::mutex mSessionLock;
 };

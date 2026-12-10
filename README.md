@@ -22,7 +22,7 @@ This is the `experimental` branch. It holds changes that differ from the origina
 | Inventory | `@sort`, `@deposit`, bigger item stacks | [Inventory QoL](#list-of-changes) |
 | Dungeons | Stephen's Clock: rogue-like dungeon runs with ten tiers, random rules, boons and a countdown | [Stephen's Clock](#list-of-changes), [docs/stephens-clock.md](docs/stephens-clock.md) |
 | Language | The client is translated to English: menus, items, skills, compendium, story and NPC dialogue | [English translation](#english-translation-of-the-client) |
-| Accounts | Player portal web page: create an account, see characters, stats, alignment and demons | [Player portal](#player-portal-accounts-and-characters) |
+| Accounts | Player portal web page: create an account, see characters, stats, alignment and demons, who is online, fusion calculator | [Player portal](#player-portal-accounts-and-characters) |
 | Hosting | Windows build and server scripts, LAN/Internet play, client updates through the launcher | [Running a local server](#running-a-local-server-on-windows) |
 | Admin | GM command reference | [docs/GM_commands.txt](docs/GM_commands.txt) |
 
@@ -278,7 +278,10 @@ The lobby's web server (TCP 10999, already opened by `allow_lan_firewall.ps1`) s
 - **Create an account** with a username, email and password; it works for the game right away.
 - **Sign in** to see the account (character tickets, CP, last login) and every character: level, experience, HP/MP, base stats, Law/Neutral/Chaos alignment with the LNC value, clan, and the demons in the COMP with their level, stats and familiarity (the partner demon is marked).
 
-The page is _contrib/webroot/portal/index.html_. Its data comes from the new `/api/account/get_characters` call of the lobby (signed in with the same challenge login as the old account manager, so passwords are never sent after registration). The old admin account manager is still at _/accountmanager/_ and now also works from other PCs.
+- **Who is online** shows each world, whether it is up, its channels and the characters in the game with their level. Set `PortalOnlineNames` to `false` in _lobby.xml_ to show only the number of players.
+- **Fusion calculator** tells what two demons fuse into, using the server's own fusion tables and the game data. Demons can be picked from your COMP (with their current level) or from the full list. _How do I make..._ lists the race pairs, level range and special fusions for a demon, and _What my COMP can make_ lists the result of every pair in a character's COMP. Fusion of three demons and mitama fusion are not covered.
+
+The page is _contrib/webroot/portal/index.html_. Its data comes from the `/api/account/get_characters`, `/api/account/get_online` and `/api/account/get_fusion_data` calls of the lobby (signed in with the same challenge login as the old account manager, so passwords are never sent after registration). The old admin account manager is still at _/accountmanager/_ and now also works from other PCs.
 
 ### English translation of the client ###
 
