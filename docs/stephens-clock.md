@@ -119,6 +119,12 @@ The channel log gets a line when a run starts ("Stephen's Clock I run started in
 - **Countdown.** The client only counts down from the fixed length of a `TimeLimitData` entry, so the server reports a start time that leaves the time it wants. If the dungeon starts a timer of its own, that one takes the display and the clock keeps running in the background; `@clock` still shows it.
 - **When the clock stops,** reward tokusei are removed, the drop multiplier goes back to 1, bosses stop carrying extra loot, and no more boons are offered. Enemy scaling and the rules stay.
 
+### Records and the portal leaderboard
+
+Every cleared run is written to the world database (table `ClockRecord`, created automatically at the next start): tier, dungeon (the name of its first zone), the player who used the clock, everyone in the dungeon at the clear, party level and size, clear time, time left, deaths, kills, boons taken and the rules of the run. A dungeon cleared after the clock stopped is recorded too, marked as not in time.
+
+The player portal (`http://<server>:10999/portal/`) shows them on its **Stephen's Clock** tab: the top three, then every run cleared in time, ranked by tier and then by clear time, with filters for tier, dungeon and party size. "My runs only" lists the runs of the signed-in account's characters, including the late ones. The lobby serves the data through `/api/account/get_clock_records` (the best 300 runs per world plus the account's newest 100). Runs that were given up or never cleared are not recorded.
+
 ### Limits
 
 - An instance created on another channel (multi-channel setups) is not a clock run.

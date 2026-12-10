@@ -12,92 +12,211 @@ challenge login (crypto.subtle is not available on plain-http LAN pages).
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shin Megami Tensei IMAGINE - Player portal</title>
 <style>
+  /* "Phosphor Rite": a field terminal with magnetite-green phosphor.
+     Small text is never phosphor green; that colour is for rules, glows,
+     bars and large numerals. */
   :root {
-    --bg: #0d0e12; --panel: #161821; --panel2: #1d2030; --line: #2c3045;
-    --text: #e6e8ef; --muted: #9aa0b4; --accent: #c8102e; --accent2: #e8b04a;
-    --law: #4a90e2; --neutral: #9aa0b4; --chaos: #d0453a;
+    --bg: #060806; --panel: #0B100E; --panel2: #101816; --line: #1C3D30;
+    --text: #E4F7EC; --muted: #8FBEA8; --accent: #3CFFB0; --accent-dim: #143528;
+    --amber: #E6C15A; --btn: #10241C;
+    --law: #6C9BFF; --neutral: #B7C0C4; --chaos: #FF6D78; --ok: #5EE0A0; --err: #FF7A84;
   }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-         font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
-  header { padding: 22px 24px 14px; border-bottom: 1px solid var(--line);
-           display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
-  header h1 { margin: 0; font-size: 22px; letter-spacing: .5px; }
+  html { color-scheme: dark; }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+         font: 400 14px/1.45 ui-monospace, "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas, monospace;
+         letter-spacing: .01em; }
+  body::before { content: ""; position: fixed; inset: 0; z-index: 4; pointer-events: none;
+         background: repeating-linear-gradient(to bottom, rgba(60,255,176,.045) 0 1px, transparent 1px 3px); }
+  body::after { content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+         background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,.55) 100%); }
+  h1, h2, h3, p { margin: 0; }
+  button, input, select { font-family: inherit; }
+  :focus { outline: none; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .hidden { display: none !important; }
+
+  header { position: sticky; top: 0; z-index: 3; min-height: 56px; display: flex; align-items: center;
+           gap: 12px; padding: 8px 16px; background: var(--bg); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header .comp { flex: 0 0 auto; }
+  header h1 { font-size: 18px; font-weight: 500; letter-spacing: .18em; text-transform: uppercase; line-height: 1.1; }
   header h1 span { color: var(--accent); }
-  header .who { margin-left: auto; color: var(--muted); }
-  main { max-width: 1040px; margin: 0 auto; padding: 24px; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
-          padding: 20px; margin-bottom: 18px; }
-  .forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
-  h2 { margin: 0 0 12px; font-size: 18px; }
-  h3 { margin: 0; font-size: 18px; }
-  label { display: block; margin: 10px 0 4px; color: var(--muted); font-size: 13px; }
-  input { width: 100%; padding: 9px 11px; border-radius: 6px; border: 1px solid var(--line);
-          background: var(--panel2); color: var(--text); font-size: 15px; }
-  input:focus { outline: 2px solid var(--accent); border-color: transparent; }
-  button { margin-top: 16px; padding: 9px 18px; border: 0; border-radius: 6px; cursor: pointer;
-           background: var(--accent); color: #fff; font-size: 15px; font-weight: 600; }
-  button.ghost { background: transparent; border: 1px solid var(--line); color: var(--text);
-                 margin: 0; padding: 6px 12px; font-weight: 400; }
+  .status-line { font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); line-height: 1.3; }
+  header .who { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--text);
+                font-size: 12px; letter-spacing: .14em; text-transform: uppercase; }
+  header .who::before { content: ""; width: 3px; height: 3px; background: var(--accent); opacity: .35; }
+  main { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; padding: 16px 16px 32px; }
+
+  .card { position: relative; background: var(--panel); border: 1px solid var(--line); padding: 16px; margin-bottom: 16px; }
+  .card::before, .card::after { content: ""; position: absolute; width: 8px; height: 8px; pointer-events: none; }
+  .card::before { top: -1px; left: -1px; border-top: 1px solid var(--accent); border-left: 1px solid var(--accent); }
+  .card::after { right: -1px; bottom: -1px; border-right: 1px solid var(--accent); border-bottom: 1px solid var(--accent); }
+  .forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  .forms .card { margin-bottom: 0; }
+  h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 11px; font-weight: 500;
+       letter-spacing: .2em; text-transform: uppercase; color: var(--accent); line-height: 1.2; }
+  h3 { font-size: 16px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; }
+  label { display: block; margin: 12px 0 4px; color: var(--muted); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+  input, select { width: 100%; height: 36px; padding: 0 8px; border-radius: 0; border: 1px solid var(--line);
+          background: var(--bg); color: var(--text); font-size: 14px; caret-color: var(--amber); }
+  input:hover, select:hover { border-color: var(--muted); }
+  button { margin-top: 16px; height: 32px; padding: 0 12px; border-radius: 0; cursor: pointer; background: var(--btn);
+           border: 1px solid var(--accent); color: var(--accent); font-size: 12px; letter-spacing: .14em;
+           text-transform: uppercase; line-height: 1; transition: border-color 120ms linear, color 120ms linear, background-color 120ms linear; }
+  button:hover { background: var(--accent-dim); }
+  button.ghost { margin: 0; border-color: var(--line); color: var(--text); }
+  button.ghost:hover { border-color: var(--accent); background: var(--btn); }
   button:disabled { opacity: .5; cursor: default; }
-  .hint { color: var(--muted); font-size: 13px; margin-top: 6px; }
-  .msg { margin-top: 12px; padding: 9px 12px; border-radius: 6px; display: none; }
-  .msg.ok { display: block; background: #12321f; color: #8fe0a8; }
-  .msg.err { display: block; background: #3a1418; color: #f3a0a6; }
-  .summary { display: flex; flex-wrap: wrap; gap: 8px 28px; color: var(--muted); }
-  .summary b { color: var(--text); font-weight: 600; }
-  .char-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
-  .lvl { font-size: 13px; color: var(--muted); }
-  .badge { padding: 2px 10px; border-radius: 99px; font-size: 12px; font-weight: 700;
-           letter-spacing: .5px; text-transform: uppercase; }
-  .badge.Law { background: #15263f; color: var(--law); }
-  .badge.Neutral { background: #24262f; color: #c9cdd8; }
-  .badge.Chaos { background: #3a1716; color: var(--chaos); }
-  .grid2 { display: grid; grid-template-columns: minmax(240px, 1fr) 2fr; gap: 22px; }
-  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
-  .lnc { margin: 4px 0 14px; }
-  .lnc .bar { position: relative; height: 8px; border-radius: 4px;
-              background: linear-gradient(90deg, var(--law), #5d6273 50%, var(--chaos)); }
-  .lnc .pin { position: absolute; top: -4px; width: 4px; height: 16px; background: #fff;
-              border-radius: 2px; transform: translateX(-2px); }
-  .lnc .ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
-  .stats { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; font-size: 14px; }
-  .stats div:nth-child(odd) { color: var(--muted); }
-  .meter { height: 6px; background: var(--panel2); border-radius: 3px; margin: 2px 0 8px; overflow: hidden; }
-  .meter i { display: block; height: 100%; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12px;
-       text-transform: uppercase; letter-spacing: .5px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
-  td { padding: 6px 8px; border-bottom: 1px solid #22253300; }
-  tr:nth-child(even) td { background: #191b26; }
-  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-  .active-tag { color: var(--accent2); font-size: 12px; margin-left: 6px; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .msg { margin-top: 12px; padding: 8px 10px; display: none; border: 1px solid; font-size: 13px; }
+  .msg.ok { display: block; color: var(--ok); border-color: var(--ok); background: rgba(94,224,160,.1); }
+  .msg.err { display: block; color: var(--err); border-color: var(--err); background: rgba(255,122,132,.1); }
   .empty { color: var(--muted); }
-  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 18px; }
-  .tabs button { margin: 0; background: var(--panel); border: 1px solid var(--line);
-                 color: var(--muted); font-weight: 600; }
-  .tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-  select, input[type=number] { width: 100%; padding: 9px 11px; border-radius: 6px;
-           border: 1px solid var(--line); background: var(--panel2); color: var(--text); font-size: 15px; }
-  .fuse { display: grid; grid-template-columns: 1fr 90px; gap: 6px 12px; align-items: end; }
-  .fuse label { margin-top: 6px; }
-  .result { margin-top: 16px; padding: 14px 16px; border-radius: 8px; background: var(--panel2);
-            border-left: 4px solid var(--accent2); }
+  .loading::after { content: ""; display: inline-block; width: 8px; height: 14px; margin-left: 8px; vertical-align: -2px;
+                    background: var(--amber); animation: blink 1s step-end infinite; }
+  @keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .loading::after { animation: none; } }
+
+  .tabs { display: flex; width: 100%; margin-bottom: 16px; }
+  .tabs button { flex: 1; height: 40px; margin: 0; padding: 0 8px; background: transparent; border: 1px solid var(--line);
+                 border-bottom-width: 2px; color: var(--muted); }
+  .tabs button + button { border-left: 0; }
+  .tabs button:hover { color: var(--text); background: transparent; border-bottom-color: var(--muted); }
+  .tabs button.on { background: var(--panel2); color: var(--text); border-bottom-color: var(--accent); }
+  .tabpane { animation: fadein 120ms linear; }
+  @keyframes fadein { from { opacity: .6; } to { opacity: 1; } }
+
+  .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); border: 1px solid var(--line); gap: 1px; background: var(--line); }
+  .summary div { background: var(--panel); padding: 8px; color: var(--muted); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+  .summary b { display: block; margin-top: 2px; color: var(--text); font-weight: 400; font-size: 14px; letter-spacing: .02em;
+               text-transform: none; overflow-wrap: anywhere; }
+  .char-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .char-head .biglv { margin-left: auto; color: var(--accent); font-size: 24px; font-weight: 500; line-height: 1; white-space: nowrap; }
+  .char-head .biglv small { color: var(--muted); font-size: 11px; font-weight: 400; letter-spacing: .12em; text-transform: uppercase; }
+  .lvl { font-size: 12px; color: var(--muted); }
+  .badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border: 1px solid; font-size: 11px;
+           letter-spacing: .12em; text-transform: uppercase; line-height: 1.3; }
+  .badge.Law { color: var(--law); background: rgba(108,155,255,.12); }
+  .badge.Neutral { color: var(--neutral); background: rgba(183,192,196,.12); }
+  .badge.Chaos { color: var(--chaos); background: rgba(255,109,120,.12); }
+  .grid2 { display: grid; grid-template-columns: minmax(250px, 1fr) 2fr; gap: 20px; }
+  .grid2 > * { min-width: 0; }
+  @media (max-width: 800px) { .grid2 { grid-template-columns: 1fr; } }
+  .lnc { margin: 4px 0 14px; }
+  .lnc .ends { display: flex; justify-content: space-between; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+  .lnc .ends span:nth-child(1) { color: var(--law); } .lnc .ends span:nth-child(2) { color: var(--neutral); }
+  .lnc .ends span:nth-child(3) { color: var(--chaos); }
+  .lnc .bar { position: relative; height: 2px; margin: 9px 5px 9px; background: linear-gradient(to right,
+              rgba(108,155,255,.55) 0 33.33%, rgba(183,192,196,.55) 33.33% 66.66%, rgba(255,109,120,.55) 66.66% 100%); }
+  .lnc .pin { position: absolute; top: -4px; width: 10px; height: 10px; background: var(--text); transform: translateX(-5px); }
+  .lnc .pos { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .lnc .pos b { color: var(--text); font-weight: 400; }
+  .meter-label { display: flex; justify-content: space-between; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .meter-label b { font-weight: 400; color: var(--text); letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+  .meter { height: 6px; background: var(--accent-dim); margin: 4px 0 8px; overflow: hidden; }
+  .meter i { display: block; height: 100%; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 12px; border: 1px solid var(--line); }
+  .stats div { padding: 8px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .stats div:nth-child(3n) { border-right: 0; }
+  .stats div:nth-last-child(-n+3) { border-bottom: 0; }
+  .k { display: block; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .v { display: block; margin-top: 2px; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+  .xp { margin-top: 8px; }
+
+  .table-wrap { max-width: 100%; overflow-x: auto; border: 1px solid var(--line); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { height: 36px; padding: 4px 8px; text-align: left; font-size: 13px; letter-spacing: .02em; line-height: 1.3;
+           font-variant-numeric: tabular-nums; border-bottom: 1px solid var(--line); white-space: nowrap;
+           transition: border-color 120ms linear; }
+  th { background: var(--panel2); color: var(--muted); font-size: 11px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover td { border-bottom-color: var(--accent); }
+  tbody tr:last-child:hover td { box-shadow: inset 0 -1px 0 var(--accent); }
+  td.num, th.num { text-align: right; }
+  .active-tag { color: var(--amber); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; margin-left: 8px; }
+
+  .dot { display: inline-block; width: 8px; height: 8px; margin-right: 8px; }
+  .dot.up { background: var(--ok); } .dot.down { background: var(--err); }
+  .pill { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 2px 8px; margin: 4px 8px 4px 0;
+          background: var(--btn); border: 1px solid var(--line); font-size: 12px; letter-spacing: .12em; text-transform: uppercase;
+          transition: border-color 120ms linear; }
+  .pill:hover { border-color: var(--accent); }
+  .pill small { color: var(--muted); font-size: 11px; }
+
+  .fuse { display: grid; grid-template-columns: 1fr 90px; gap: 4px 12px; align-items: end; }
+  .fuse label { margin-top: 8px; }
+  .result { position: relative; min-height: 104px; margin-top: 16px; padding: 16px 104px 16px 16px; border: 1px solid var(--line);
+            border-left: 3px solid var(--accent); display: flex; flex-direction: column; justify-content: center;
+            background: var(--panel) no-repeat right 16px center / 72px 72px
+              url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none'%3E%3Ccircle cx='60' cy='60' r='52' stroke='%231C3D30'/%3E%3Ccircle cx='60' cy='60' r='36' stroke='%233CFFB0' stroke-dasharray='2 4'/%3E%3Cpath d='M60 2v6M60 112v6M2 60h6M112 60h6' stroke='%233CFFB0'/%3E%3C/svg%3E"); }
   .result.none { border-left-color: var(--line); color: var(--muted); }
-  .result b { font-size: 17px; }
-  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
-  .dot.up { background: #3fbf6f; } .dot.down { background: #6b7086; }
-  .pill { display: inline-block; padding: 3px 10px; margin: 3px 6px 3px 0; border-radius: 99px;
-          background: var(--panel2); border: 1px solid var(--line); font-size: 14px; }
-  .pill small { color: var(--muted); }
-  ul.recipes { margin: 8px 0 0; padding-left: 20px; }
-  ul.recipes li { margin: 3px 0; }
-  .hidden { display: none; }
+  .result b { font-size: 18px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; }
+  ul.recipes { margin: 8px 0 0; padding: 0; list-style: none; }
+  ul.recipes li { padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; }
+  ul.recipes ul.recipes { margin-left: 16px; }
+  ul.recipes b { font-weight: 500; }
+
+  .filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 4px 12px; align-items: end; margin-top: 4px; }
+  .filters label { margin-top: 8px; }
+  .filters .check { display: flex; align-items: center; gap: 8px; height: 36px; margin: 0; padding: 0 12px; cursor: pointer;
+                    border: 1px solid var(--line); background: var(--btn); color: var(--text); white-space: nowrap; }
+  .filters .check:hover { border-color: var(--accent); }
+  .filters .check input { width: 14px; height: 14px; accent-color: var(--accent); }
+  @media (max-width: 720px) { .filters { grid-template-columns: 1fr 1fr; } }
+  .moon { flex: 0 0 auto; }
+  .podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .podium:empty { display: none; }
+  @media (max-width: 720px) { .podium { grid-template-columns: 1fr; gap: 0; } }
+  .place { border-left: 3px solid var(--amber); display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: baseline; }
+  .place.p2, .place.p3 { border-left-color: var(--muted); }
+  .place-rank { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--amber); }
+  .place.p2 .place-rank, .place.p3 .place-rank { color: var(--muted); }
+  .place-tier { grid-row: span 2; align-self: center; color: var(--accent); font-size: 30px; font-weight: 500; line-height: 1;
+                letter-spacing: .04em; text-shadow: 0 0 12px rgba(60,255,176,.35); }
+  .place-time { font-size: 24px; font-weight: 500; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .place-who, .place .lvl { grid-column: 1 / -1; overflow-wrap: anywhere; }
+  .place-who { text-transform: uppercase; letter-spacing: .08em; font-size: 13px; }
+  .lead { font-weight: 700; }
+  .tier { display: inline-block; min-width: 38px; padding: 2px 6px; text-align: center; border: 1px solid var(--line);
+          background: var(--panel2); color: var(--text); letter-spacing: .08em; }
+  .tier.hi { border-color: var(--accent); }
+  .chip { display: inline-block; margin: 0 4px 0 0; padding: 2px 6px; border: 1px solid var(--line); background: rgba(28,61,48,.35);
+          color: var(--muted); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; line-height: 1.2; }
+  .board td { height: 44px; }
+  .board td:nth-child(3), .board td:nth-child(4) { white-space: normal; min-width: 180px; }
+  .board .rules { margin-top: 3px; display: flex; flex-wrap: wrap; gap: 3px 0; }
+  .board .time { font-weight: 700; }
+  .board tr.top td:first-child { box-shadow: inset 3px 0 0 var(--amber); }
+  .board tr.mine td { background: rgba(60,255,176,.06); }
+  .board tr.mine td:nth-child(2)::after { content: "you"; margin-left: 6px; color: var(--accent); font-size: 10px;
+                                           letter-spacing: .14em; text-transform: uppercase; }
+  .board tr.late td { color: var(--muted); }
+  .place.mine { background: linear-gradient(rgba(60,255,176,.06), rgba(60,255,176,.06)), var(--panel); }
+
+  @media (max-width: 720px) {
+    header h1 { font-size: 13px; letter-spacing: .1em; }
+    .status-line { letter-spacing: .12em; }
+    header .comp { width: 40px; height: 25px; }
+    .tabs { flex-wrap: wrap; }
+    .tabs button { flex: 1 1 50%; font-size: 11px; letter-spacing: .08em; border-left: 1px solid var(--line) !important; }
+    .result { padding-right: 16px; background-image: none; }
+  }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="sigil-Law" viewBox="0 0 10 10"><polyline points="1,7 5,2 9,7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/></symbol>
+  <symbol id="sigil-Neutral" viewBox="0 0 10 10"><path d="M1 5h8M5 2v6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/></symbol>
+  <symbol id="sigil-Chaos" viewBox="0 0 10 10"><polyline points="1,3 5,8 9,3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/></symbol>
+</defs></svg>
 <header>
-  <h1>Shin Megami Tensei <span>IMAGINE</span></h1>
+  <svg class="comp" width="64" height="40" viewBox="0 0 64 40" aria-hidden="true">
+    <rect x="2" y="2" width="60" height="36" fill="none" stroke="#3CFFB0" stroke-width="1.5"/>
+    <rect x="8" y="8" width="48" height="24" fill="none" stroke="#3CFFB0" stroke-width="1.5"/>
+    <rect x="57" y="18" width="4" height="4" fill="#3CFFB0"/>
+  </svg>
+  <div><h1>Shin Megami Tensei <span>IMAGINE</span></h1>
+    <p class="status-line">Player portal // Magnetite link</p></div>
   <div class="who hidden" id="who"><span id="whoName"></span>
     <button class="ghost" id="refresh">Refresh</button>
     <button class="ghost" id="logout">Sign out</button></div>
@@ -139,7 +258,7 @@ challenge login (crypto.subtle is not available on plain-http LAN pages).
       <button data-tab="tabClock">Stephen's Clock</button>
     </nav>
 
-    <div id="tabChars">
+    <div id="tabChars" class="tabpane">
       <div class="card">
         <h2>Account</h2>
         <div class="summary" id="summary"></div>
@@ -147,12 +266,12 @@ challenge login (crypto.subtle is not available on plain-http LAN pages).
       <div id="characters"></div>
     </div>
 
-    <div id="tabOnline" class="hidden">
-      <div id="online"><div class="card empty">Loading...</div></div>
+    <div id="tabOnline" class="tabpane hidden">
+      <div id="online"><div class="card empty loading">Loading</div></div>
     </div>
 
-    <div id="tabFusion" class="hidden">
-      <div id="fusionLoading" class="card empty">Loading...</div>
+    <div id="tabFusion" class="tabpane hidden">
+      <div id="fusionLoading" class="card empty loading">Loading</div>
       <div id="fusionBody" class="hidden">
         <div class="card">
           <h2>Fuse two demons</h2>
@@ -179,11 +298,11 @@ challenge login (crypto.subtle is not available on plain-http LAN pages).
       </div>
     </div>
 
-    <div id="tabClock" class="hidden">
-      <div id="clockLoading" class="card empty">Loading...</div>
+    <div id="tabClock" class="tabpane hidden">
+      <div id="clockLoading" class="card empty loading">Loading</div>
       <div id="clockBody" class="hidden">
         <div class="card">
-          <h2>Stephen's Clock records</h2>
+          <h2><svg class="moon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="#E4F7EC"/><circle cx="13" cy="8" r="6" fill="#0B100E"/></svg>Stephen's Clock records</h2>
           <p class="hint">Dungeons cleared before the clock stopped. A higher tier ranks first, then the faster clear.</p>
           <div class="filters">
             <div><label for="clockTier">Tier</label><select id="clockTier"></select></div>
@@ -206,7 +325,7 @@ challenge login (crypto.subtle is not available on plain-http LAN pages).
 if (location.protocol === "http:" && !/^(localhost|127\.|\[::1\]|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.host)) {
   var w = document.createElement("div");
   w.textContent = "Warning: this page is not using HTTPS. Passwords you enter here are sent without encryption. Do not reuse a password from another site.";
-  w.style.cssText = "background:#7a1f1f;color:#fff;padding:10px 14px;font:14px sans-serif;text-align:center";
+  w.style.cssText = "position:relative;z-index:5;background:#3a1418;color:#FF7A84;border-bottom:1px solid #FF7A84;padding:10px 14px;font-size:13px;text-align:center";
   document.body.insertBefore(w, document.body.firstChild);
 }
 const SERVER = location.protocol.startsWith("http") ? location.origin : "http://127.0.0.1:10999";
@@ -318,6 +437,7 @@ function showTab(id) {
     $(b.dataset.tab).classList.toggle("hidden", b.dataset.tab !== id);
   }
   const failed = (box) => (err) => {
+    $(box).classList.remove("loading");
     $(box).innerHTML = `<div class="card empty">This could not be loaded (${esc(err.message)}).</div>`;
     $(box).classList.remove("hidden");
   };
@@ -400,19 +520,19 @@ function renderClock() {
       <div class="lvl">${esc(r.dungeon)} &middot; ${clockTime(r.left)} left</div>
     </div>`).join("");
 
-  const row = (r, rank) => `<tr class="${r.mine ? "mine" : ""}${r.in_time ? "" : " late"}">
-      <td class="num rank">${rank}</td><td><span class="tier t${r.tier}">${ROMAN[r.tier] || r.tier}</span></td>
+  const row = (r, rank) => `<tr class="${r.mine ? "mine" : ""}${r.in_time ? "" : " late"}${rank <= 3 ? " top" : ""}">
+      <td class="num rank">${rank}</td><td><span class="tier${r.tier >= 8 ? " hi" : ""}">${ROMAN[r.tier] || r.tier}</span></td>
       <td>${esc(r.dungeon)}<div class="rules">${clockRules(r)}</div></td>
       <td>${clockParty(r)}<div class="lvl">Lv ${r.party_level}${r.party_size > 1 ? " &middot; " + r.party_size + " players" : ""}</div></td>
       <td class="num time">${clockTime(r.time)}</td><td class="num">${r.in_time ? clockTime(r.left) : "stopped"}</td>
       <td class="num">${r.deaths}</td><td class="num">${r.boons}</td>
       <td class="num date">${esc(new Date(r.when * 1000).toLocaleDateString())}</td></tr>`;
   const rows = ranked.map((r, i) => row(r, i + 1)).concat(late.map(r => row(r, "&ndash;")));
-  $("clockTable").innerHTML = rows.length ? `<div style="overflow-x:auto"><table class="board"><thead><tr><th class="num">#</th>
+  $("clockTable").innerHTML = rows.length ? `<div class="table-wrap"><table class="board"><thead><tr><th class="num">#</th>
       <th>Tier</th><th>Dungeon and rules</th><th>Party</th><th class="num">Clear time</th><th class="num">Time left</th>
       <th class="num">Deaths</th><th class="num">Boons</th><th class="num">Date</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>
       <p class="hint">${ranked.length} ranked run${ranked.length === 1 ? "" : "s"}${late.length ? `, ${late.length} cleared after the clock stopped` : ""}.
-        The name in bold used the clock. Your own runs are marked.</p>`
+        The name in bold used the clock. The amber bar marks the top three.</p>`
     : `<p class="empty">${clockRecords.length ? "No run matches these filters." :
         "Nobody has cleared a dungeon on Stephen's Clock yet. Wind a clock, open a dungeon and be the first."}</p>`;
 }
@@ -647,7 +767,7 @@ function renderComp() {
   }
   if (!rows.length) { box.innerHTML = `<p class="empty">No pair of demons in this COMP can be fused.</p>`; return; }
   rows.sort((x, y) => ((y.d ? y.d.level : 0) - (x.d ? x.d.level : 0)) || demonName(x.id).localeCompare(demonName(y.id)));
-  box.innerHTML = `<div style="overflow-x:auto"><table><thead><tr><th>First demon</th><th>Second demon</th>
+  box.innerHTML = `<div class="table-wrap"><table><thead><tr><th>First demon</th><th>Second demon</th>
     <th>Result</th><th>Race</th><th class="num">Base Lv</th></tr></thead><tbody>` +
     rows.map(r => `<tr><td>${esc(r.a.name)} <span class="lvl">Lv ${r.a.level}</span></td>
       <td>${esc(r.b.name)} <span class="lvl">Lv ${r.b.level}</span></td><td>${esc(demonName(r.id))}</td>
@@ -666,7 +786,7 @@ async function load() {
   $("summary").innerHTML = [
     ["Username", details.username], ["Email", details.email], ["Characters", details.character_count],
     ["Character tickets", details.ticket_count], ["CP", details.cp], ["Last login", last]
-  ].map(([k, v]) => `<div>${esc(k)}: <b>${esc(v)}</b></div>`).join("");
+  ].map(([k, v]) => `<div>${esc(k)} <b>${esc(v)}</b></div>`).join("");
   myChars = chars.characters || [];
   renderCharacters(myChars);
   if (F) fillFusionLists();
@@ -687,33 +807,33 @@ function renderCharacters(list) {
   box.innerHTML = list.map(c => {
     const lncPos = (Math.max(-10000, Math.min(10000, c.lnc)) + 10000) / 200;
     const demons = (c.demons || []).slice().sort((a, b) => (b.active - a.active) || (b.level - a.level));
-    const rows = demons.map(d => `<tr><td>${esc(d.name)}${d.active ? '<span class="active-tag">&#9733; partner</span>' : ""}</td>
+    const rows = demons.map(d => `<tr><td>${esc(d.name)}${d.active ? '<span class="active-tag">partner</span>' : ""}</td>
         <td class="num">${d.level ?? ""}</td><td class="num">${d.max_hp ?? ""}</td><td class="num">${d.max_mp ?? ""}</td>
         <td class="num">${d.str ?? ""}</td><td class="num">${d.magic ?? ""}</td><td class="num">${d.vit ?? ""}</td>
         <td class="num">${d.int ?? ""}</td><td class="num">${d.speed ?? ""}</td><td class="num">${d.luck ?? ""}</td>
         <td class="num">${(d.familiarity ?? 0).toLocaleString()}</td></tr>`).join("");
     return `<div class="card">
       <div class="char-head"><h3>${esc(c.name)}</h3>
-        <span class="lvl">Level ${c.level ?? "?"} &middot; ${esc(c.gender)} &middot; ${esc(c.world)}${c.clan ? " &middot; Clan " + esc(c.clan) : ""}</span>
-        <span class="badge ${esc(c.alignment)}">${esc(c.alignment)}</span>
-        ${c.deleting ? '<span class="badge Chaos">being deleted</span>' : ""}</div>
+        <span class="badge ${esc(c.alignment)}"><svg width="10" height="10"><use href="#sigil-${esc(c.alignment)}"/></svg>${esc(c.alignment)}</span>
+        ${c.deleting ? '<span class="badge Chaos">being deleted</span>' : ""}
+        <span class="lvl">${esc(c.gender)} &middot; ${esc(c.world)}${c.clan ? " &middot; Clan " + esc(c.clan) : ""}</span>
+        <span class="biglv"><small>Lv </small>${c.level ?? "?"}</span></div>
       <div class="grid2">
         <div>
-          <div class="lnc"><div class="bar"><div class="pin" style="left:${lncPos}%"></div></div>
-            <div class="ends"><span>Law</span><span>LNC ${c.lnc}</span><span>Chaos</span></div></div>
+          <div class="lnc"><div class="ends"><span>Law</span><span>Neutral</span><span>Chaos</span></div>
+            <div class="bar"><div class="pin" style="left:${lncPos}%"></div></div>
+            <div class="pos">LNC <b>${c.lnc}</b></div></div>
+          <div class="meter-label"><span>HP</span><b>${c.hp} / ${c.max_hp}</b></div>${meter(c.hp, c.max_hp, "var(--chaos)")}
+          <div class="meter-label"><span>MP</span><b>${c.mp} / ${c.max_mp}</b></div>${meter(c.mp, c.max_mp, "var(--law)")}
           <div class="stats">
-            <div>HP</div><div>${c.hp} / ${c.max_hp}</div></div>${meter(c.hp, c.max_hp, "#3fbf6f")}
-          <div class="stats"><div>MP</div><div>${c.mp} / ${c.max_mp}</div></div>${meter(c.mp, c.max_mp, "#4a90e2")}
-          <div class="stats">
-            <div>Strength</div><div>${c.str}</div><div>Magic</div><div>${c.magic}</div>
-            <div>Vitality</div><div>${c.vit}</div><div>Intelligence</div><div>${c.int}</div>
-            <div>Speed</div><div>${c.speed}</div><div>Luck</div><div>${c.luck}</div>
-            <div>Experience</div><div>${Number(c.xp || 0).toLocaleString()}</div>
+            ${[["Strength", c.str], ["Magic", c.magic], ["Vitality", c.vit], ["Intelligence", c.int], ["Speed", c.speed], ["Luck", c.luck]]
+              .map(([k, v]) => `<div><span class="k">${k}</span><span class="v">${v}</span></div>`).join("")}
           </div>
+          <div class="meter-label xp"><span>Experience</span><b>${Number(c.xp || 0).toLocaleString()}</b></div>
         </div>
         <div>
-          <h2 style="font-size:15px">Demons in the COMP (${demons.length})</h2>
-          ${demons.length ? `<div style="overflow-x:auto"><table><thead><tr><th>Demon</th><th class="num">Lv</th>
+          <h2>Demons in the COMP (${demons.length})</h2>
+          ${demons.length ? `<div class="table-wrap"><table><thead><tr><th>Demon</th><th class="num">Lv</th>
             <th class="num">HP</th><th class="num">MP</th><th class="num">St</th><th class="num">Ma</th>
             <th class="num">Vi</th><th class="num">In</th><th class="num">Sp</th><th class="num">Lu</th>
             <th class="num">Familiarity</th></tr></thead><tbody>${rows}</tbody></table></div>`
